@@ -133,3 +133,48 @@ How the host works:
   `local.log_opts`; new containers need them too.
 - **The host holds no registry credentials.** `iac/app` passes ECR
   credentials with each pull through the provider's `registry_auth`.
+
+
+# Legacy photo inventory (Part of #214)
+
+Run the inventory after the preflight image deploys to dev from master and
+again after it deploys to prod from a release. Use the SSH host configured
+for deployment. The task checks that the serving container mounts all three
+legacy directories and records the image tag from the container it runs in.
+Run one inventory at a time per environment.
+
+```sh
+umask 077
+report_dir="$HOME/doedensonline-legacy-inventory"
+mkdir -p "$report_dir"
+mise run pictures:inventory_legacy dev --ssh-host "$DEPLOY_SSH_HOST" \
+  > "$(mktemp "$report_dir/dev.XXXXXX")"
+mise run pictures:inventory_legacy prod --ssh-host "$DEPLOY_SSH_HOST" \
+  > "$(mktemp "$report_dir/prod.XXXXXX")"
+```
+
+For a local Compose instance, run `mise run pictures:inventory_legacy local`
+against the running app. Keep all reports private. Check the command's exit
+status and the final `summary` record before relying on a report. A successful
+scan can still report unresolved pictures. The report is a point-in-time
+inventory while uploads and deletions continue. Refresh it during the write
+pause before backfill.
+
+Each `picture` record includes the row and album IDs, the filename, and any
+available source checks with dimensions and SHA-256. Review blank, unsafe and
+shared names manually. Use a valid large as the source for all sizes, including
+when a thumbnail is corrupt or missing. For every unusable large, look for a
+valid large JPEG in backups first. Restore a backup into an isolated recovery
+location and compare the environment, album, row and filename against the backup
+database and live report. Use available thumbnails to confirm that the content
+matches. Record the backup identity, checksum and review decision. Keep recovered
+files private and outside the live directories. If identity is uncertain, keep
+the row and resolve it manually. When no large can be recovered, mark a valid
+medium as degraded or obtain manual approval to use a valid small as degraded.
+
+Use the `unreferenced` records to preserve a separate private copy for review.
+Keep the environment and size with each copy, verify regular-file checksums,
+and preserve symlinks as links without following them. Review directory entries
+as a unit and never overwrite live files or delete picture rows as part of this
+preflight. Record the reported image tags, checks and recovery decisions for both
+environments before moving to S3 access provisioning.
