@@ -47,14 +47,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.SERVER_GITHUB_TOKEN }}
           TF_INPUT: "false"
         run: |
-          # IAM access key resources expose their IDs in OpenTofu progress output.
+          # Concise mode hides progress. Plan details and provider errors can
+          # still include the IAM key resource ID.
           redact_access_key_ids() {
             sed -E 's/(AKIA|ASIA)[A-Z0-9]{16}/[redacted AWS access key ID]/g'
           }
 
           # -detailed-exitcode: 0 means no changes, 2 means changes pending.
           code=0
-          mise run server:plan -lock-timeout=10m -detailed-exitcode -out=server.tfplan 2>&1 |
+          mise run server:plan -concise -lock-timeout=10m -detailed-exitcode -out=server.tfplan 2>&1 |
             redact_access_key_ids || code=$?
           case "${code}" in
             0) echo "changes=false" >> "$GITHUB_OUTPUT" ;;
@@ -75,5 +76,5 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.SERVER_GITHUB_TOKEN }}
           TF_INPUT: "false"
         run: |
-          mise run server:apply -lock-timeout=10m server.tfplan 2>&1 |
+          mise run server:apply -concise -lock-timeout=10m server.tfplan 2>&1 |
             sed -E 's/(AKIA|ASIA)[A-Z0-9]{16}/[redacted AWS access key ID]/g'
