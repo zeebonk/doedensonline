@@ -83,6 +83,7 @@ resource "docker_container" "migrate" {
     name = docker_network.this.name
   }
 
+  # The app waits for migrations, so finish configuring the bucket before they run.
   depends_on = [
     aws_s3_bucket_public_access_block.storage,
     aws_s3_bucket_ownership_controls.storage,
