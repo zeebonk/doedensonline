@@ -4,6 +4,14 @@ The website of the Doedens family. A Rails app in `src/`, deployed with
 OpenTofu from `iac/`. `README.md` explains how to run it locally.
 
 
+# Pull requests
+
+- **Title.** Briefly summarize what the pull request changes.
+- **Description.** Start with why the change is needed, then include relevant
+  context. Use headings or bullets to organize the details where helpful.
+  Keep the description concise and write in the simple present tense.
+
+
 # Tasks
 
 Every day-to-day operation is a mise task in `mise.toml`, and CI runs the
