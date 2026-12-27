@@ -157,7 +157,7 @@ dir = "{{config_root}}/iac/app"
 usage = '''
 arg "<environment>" help="dev or prod"
 arg "<image_tag>" help="Image tag to deploy, e.g. master.abc1234"
-after_long_help "Reads the deploy secrets from TF_VAR_ssh_host, TF_VAR_smtp_host, TF_VAR_smtp_username, TF_VAR_smtp_password and TF_VAR_hetzner_backup_window."
+after_long_help "Reads the deployment settings from TF_VAR_ssh_host, TF_VAR_smtp_host, TF_VAR_smtp_username, TF_VAR_smtp_password, TF_VAR_app_aws_access_key_id, TF_VAR_app_aws_secret_access_key and TF_VAR_hetzner_backup_window."
 '''
 run = [
   "case {{usage.environment | quote}} in dev|prod) ;; *) echo 'Invalid deployment environment' >&2; exit 1 ;; esac",
@@ -171,7 +171,7 @@ dir = "{{config_root}}/iac/app"
 usage = '''
 arg "<environment>" help="dev or prod"
 arg "<image_tag>" help="Image tag to deploy, e.g. master.abc1234"
-after_long_help "Reads the deploy secrets from TF_VAR_ssh_host, TF_VAR_smtp_host, TF_VAR_smtp_username, TF_VAR_smtp_password and TF_VAR_hetzner_backup_window."
+after_long_help "Reads the deployment settings from TF_VAR_ssh_host, TF_VAR_smtp_host, TF_VAR_smtp_username, TF_VAR_smtp_password, TF_VAR_app_aws_access_key_id, TF_VAR_app_aws_secret_access_key and TF_VAR_hetzner_backup_window."
 '''
 run = [
   "case {{usage.environment | quote}} in dev|prod) ;; *) echo 'Invalid deployment environment' >&2; exit 1 ;; esac",

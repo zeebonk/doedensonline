@@ -34,6 +34,11 @@ locals {
     "DO_SMTP_HOST=${var.smtp_host}",
     "DO_SMTP_USERNAME=${var.smtp_username}",
     "DO_SMTP_PASSWORD=${var.smtp_password}",
+    "AWS_ACCESS_KEY_ID=${var.app_aws_access_key_id}",
+    "AWS_SECRET_ACCESS_KEY=${var.app_aws_secret_access_key}",
+    "DO_S3_BUCKET=${module.storage.s3_bucket_id}",
+    "DO_S3_REGION=${module.storage.s3_bucket_region}",
+    "DO_STORAGE_SERVICE=amazon",
     "SECRET_KEY_BASE=${random_bytes.secret_key_base.hex}",
   ]
 
@@ -77,6 +82,8 @@ resource "docker_container" "migrate" {
   networks_advanced {
     name = docker_network.this.name
   }
+
+  depends_on = [module.storage]
 
   lifecycle {
     postcondition {

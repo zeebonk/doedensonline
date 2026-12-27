@@ -123,8 +123,10 @@ workflow commits reference retired roles; restoring those broad roles requires
 intentional infrastructure recovery.
 
 Local deployment tasks require an AWS identity with ECR and the chosen
-workspace's state permissions. Pass `dev` or `prod` to `deployment:plan` or
-`deployment:apply`; each task sets `TF_WORKSPACE` before backend initialization.
+workspace's state and bucket provisioning permissions. Set the app's runtime
+key for the target environment via `TF_VAR_app_aws_access_key_id` and
+`TF_VAR_app_aws_secret_access_key`. Pass `dev` or `prod` to `deployment:plan` or
+`deployment:apply`. Each task sets `TF_WORKSPACE` before backend initialization.
 
 The server apply and the dev deploy start on the same push to `master`, in
 no particular order. Merge an infra change the app depends on (e.g. a new

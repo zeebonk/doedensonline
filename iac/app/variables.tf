@@ -30,6 +30,30 @@ variable "smtp_password" {
   sensitive   = true
 }
 
+variable "app_aws_access_key_id" {
+  description = "Access key ID of the app's AWS runtime user."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = trimspace(var.app_aws_access_key_id) != ""
+    error_message = "The app's AWS access key ID must be set."
+  }
+}
+
+variable "app_aws_secret_access_key" {
+  description = "Secret access key of the app's AWS runtime user."
+  type        = string
+  sensitive   = true
+  nullable    = false
+
+  validation {
+    condition     = trimspace(var.app_aws_secret_access_key) != ""
+    error_message = "The app's AWS secret access key must be set."
+  }
+}
+
 variable "hetzner_backup_window" {
   description = "UTC Hetzner backup window in HH-HH format."
   type        = string
