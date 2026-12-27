@@ -1,5 +1,4 @@
 locals {
-  # Keep the bucket names in sync with iac/app when it provisions storage.
   storage_bucket_arns = {
     for environment in keys(local.github_deploy_environments) :
     environment => "arn:aws:s3:::doedensonline-storage-${environment}"
@@ -21,8 +20,6 @@ data "aws_iam_policy_document" "ci_storage_provision" {
     }
   }
 
-  # The AWS provider reads these bucket settings during refresh, including
-  # settings that the app root does not configure. HeadBucket uses ListBucket.
   statement {
     sid = "ReadStorageBucket"
     actions = [
