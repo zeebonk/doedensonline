@@ -1,8 +1,11 @@
 # Rotate the app's AWS credentials
 
 Each environment has its own app IAM user. Add a scoped policy for each AWS
-service the app uses with this identity. The first policy covers album storage,
-and GitHub supplies the key through `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
+service the app uses with this identity. The first policy covers album storage.
+GitHub stores the app's key in the `AWS_ACCESS_KEY_ID` and
+`AWS_SECRET_ACCESS_KEY` environment secrets. Bucket provisioning wires them
+through Terraform inputs to the app container. The deploy workflow's OIDC role
+supplies credentials to the AWS provider.
 
 Rotate one environment at a time. Restrict access to the encrypted server and app
 state, saved plans, and Docker host. Keep credentials out of outputs, logs,
