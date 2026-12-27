@@ -8,7 +8,7 @@ through Terraform inputs to the app container. The deploy workflow's OIDC role
 supplies credentials to the AWS provider.
 
 Rotate one environment at a time. Restrict access to the encrypted server and app
-state, saved plans, and Docker host. Keep credentials out of outputs, logs,
+state, saved plans, and Docker host. Keep secret access keys out of outputs, logs,
 tickets, and shared Docker inspection results.
 
 1. Pause deploys to the target environment while Server updates its GitHub
@@ -19,7 +19,7 @@ tickets, and shared Docker inspection results.
    for that environment. Keep both keys active. Merge and wait for Server
    apply to succeed before redeploying.
 3. Resume deploys and redeploy the target environment with a compatible app
-   image. Confirm the serving container uses the new key ID without logging it.
+   image. Confirm the serving container uses the new key ID.
    Verify each AWS service the app uses. For album storage, test an upload, read,
    and deletion. If validation fails, restore the old slot to first place,
    wait for Server apply, and redeploy with the old key.

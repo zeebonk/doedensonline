@@ -39,7 +39,6 @@ jobs:
 
       - name: Plan
         id: plan
-        shell: bash
         env:
           TF_VAR_hcloud_token: ${{ secrets.HCLOUD_TOKEN }}
           TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -47,16 +46,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.SERVER_GITHUB_TOKEN }}
           TF_INPUT: "false"
         run: |
-          # Concise mode hides progress. Plan details and provider errors can
-          # still include the IAM key resource ID.
-          redact_access_key_ids() {
-            sed -E 's/(AKIA|ASIA)[A-Z0-9]{16}/[redacted AWS access key ID]/g'
-          }
-
           # -detailed-exitcode: 0 means no changes, 2 means changes pending.
           code=0
-          mise run server:plan -concise -lock-timeout=10m -detailed-exitcode -out=server.tfplan 2>&1 |
-            redact_access_key_ids || code=$?
+          mise run server:plan -lock-timeout=10m -detailed-exitcode -out=server.tfplan || code=$?
           case "${code}" in
             0) echo "changes=false" >> "$GITHUB_OUTPUT" ;;
             2) echo "changes=true" >> "$GITHUB_OUTPUT" ;;
@@ -65,16 +57,13 @@ jobs:
 
           {
             echo '```text'
-            tofu show -no-color server.tfplan | redact_access_key_ids
+            tofu show -no-color server.tfplan
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Apply
-        shell: bash
         if: github.ref == 'refs/heads/master' && steps.plan.outputs.changes == 'true'
         env:
           GITHUB_TOKEN: ${{ secrets.SERVER_GITHUB_TOKEN }}
           TF_INPUT: "false"
-        run: |
-          mise run server:apply -concise -lock-timeout=10m server.tfplan 2>&1 |
-            sed -E 's/(AKIA|ASIA)[A-Z0-9]{16}/[redacted AWS access key ID]/g'
+        run: mise run server:apply -lock-timeout=10m server.tfplan
