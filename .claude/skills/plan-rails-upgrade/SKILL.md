@@ -24,5 +24,5 @@ Base the plan on two things: the published docs (release notes, upgrade guides, 
 ## Notes from previous runs
 
 - Earlier plans to use as a structure reference: #154 (4.1 → 4.2) and #196 (5.0 → 5.1). Leave out #196's "Validation spike" section. Plans no longer include a spike.
-- The plan's execution steps must follow the Docker-only workflow in `CLAUDE.md`. There is no Ruby on the host.
+- The plan's execution steps must follow the Docker-only workflow in `AGENTS.md`. There is no Ruby on the host.
 - To find the newest gem version that still supports the app's Ruby, `curl` the RubyGems API (`/api/v1/versions/<gem>.json`, field `ruby_version`) and read the requirements. Don't start a container to evaluate them.
