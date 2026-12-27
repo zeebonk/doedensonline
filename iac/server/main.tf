@@ -385,21 +385,15 @@ locals {
   }
 
   github_deploy_secrets = {
-    dev = {
+    for environment in keys(local.github_deploy_environments) : environment => {
       SSH_HOST             = hcloud_server.doedensonline.ipv4_address
       SSH_PRIVATE_KEY      = tls_private_key.github_actions_dev.private_key_openssh
       SMTP_HOST            = "email-smtp.${local.region}.amazonaws.com"
       SMTP_USERNAME        = module.iam_user_doedensonline_ses.access_key_id
       SMTP_PASSWORD        = module.iam_user_doedensonline_ses.access_key_ses_smtp_password_v4
       CLOUDFLARE_API_TOKEN = cloudflare_account_token.deploy.value
-    }
-    prod = {
-      SSH_HOST             = hcloud_server.doedensonline.ipv4_address
-      SSH_PRIVATE_KEY      = tls_private_key.github_actions_dev.private_key_openssh
-      SMTP_HOST            = "email-smtp.${local.region}.amazonaws.com"
-      SMTP_USERNAME        = module.iam_user_doedensonline_ses.access_key_id
-      SMTP_PASSWORD        = module.iam_user_doedensonline_ses.access_key_ses_smtp_password_v4
-      CLOUDFLARE_API_TOKEN = cloudflare_account_token.deploy.value
+      S3_ACCESS_KEY_ID     = sensitive(aws_iam_access_key.storage_runtime["${environment}/${local.storage_access_key_slots[environment][0]}"].id)
+      S3_SECRET_ACCESS_KEY = aws_iam_access_key.storage_runtime["${environment}/${local.storage_access_key_slots[environment][0]}"].secret
     }
   }
 }
