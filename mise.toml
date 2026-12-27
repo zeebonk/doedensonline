@@ -78,7 +78,8 @@ fi
 
 docker_host="ssh://root@$ssh_host"
 container=$(docker --host "$docker_host" container inspect --format {{ '{{.Id}}' | quote }} "doedensonline-$environment")
-image=$(docker --host "$docker_host" container inspect --format {{ '{{.Config.Image}}' | quote }} "$container")
+image=$(docker --host "$docker_host" container inspect --format {{ '{{.Image}}' | quote }} "$container")
+image_tags=$(docker --host "$docker_host" image inspect --format {{ '{{range .RepoTags}}{{println .}}{{end}}' | quote }} "$image")
 mounts=$(docker --host "$docker_host" container inspect --format {{ '{{range .Mounts}}{{println .Source .Destination}}{{end}}' | quote }} "$container")
 for size in small medium large; do
   if ! printf '%s\n' "$mounts" | grep -Fxq "/app-state/$environment/$size /app/public/images/$size"; then
@@ -88,6 +89,7 @@ for size in small medium large; do
 done
 exec docker --host "$docker_host" exec \
   -e "PICTURES_INVENTORY_ENVIRONMENT=$environment" -e "PICTURES_INVENTORY_IMAGE=$image" \
+  -e "PICTURES_INVENTORY_IMAGE_TAGS=$image_tags" \
   "$container" bin/rails pictures:inventory_legacy
 '''
 

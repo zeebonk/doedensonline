@@ -34,7 +34,8 @@ class LegacyPictureInventoryTest < ActiveSupport::TestCase
       'format' => 'JPEG', 'width' => 50, 'height' => 50
     }
     assert_equal source, result.dig('sources', 'large')
-    assert_equal 'example:master.abc1234', report.first.fetch('image')
+    assert_equal 'sha256:example', report.first.fetch('image')
+    assert_equal ['example:master.abc1234'], report.first.fetch('image_tags')
     assert_equal 1, report.last.fetch('pictures')
   end
 
@@ -84,6 +85,20 @@ class LegacyPictureInventoryTest < ActiveSupport::TestCase
     assert_nil pictures.dig(symlink.id, 'best_live_source')
   end
 
+  test 'decodes legacy BMP thumbnails stored with JPG filenames' do
+    picture = @album.photo_album_pictures.create!(filename: 'thumbnail.jpg')
+    bmp = Rails.public_path.join('images/temp.bmp')
+    FileUtils.cp(bmp, @root.join('medium/thumbnail.jpg'))
+
+    result = picture_index.fetch(picture.id)
+    source = result.dig('sources', 'medium')
+    assert_equal 'medium', result.fetch('best_live_source')
+    assert_equal 'valid', source.fetch('status')
+    assert_equal 'BMP', source.fetch('format')
+    assert_equal [1, 1], source.values_at('width', 'height')
+    assert_equal Digest::SHA256.file(bmp).hexdigest, source.fetch('sha256')
+  end
+
   test 'reports unreferenced entries including symlinks and filenames with invalid encoding' do
     FileUtils.cp(FIXTURE_PATH, @root.join('medium/unreferenced.jpg'))
     File.symlink(FIXTURE_PATH, @root.join('small/unreferenced-link.jpg'))
@@ -111,7 +126,9 @@ class LegacyPictureInventoryTest < ActiveSupport::TestCase
 
   def inventory
     output = StringIO.new
-    LegacyPictureInventory.new(root: @root, output: output).call(environment: 'dev', image: 'example:master.abc1234')
+    LegacyPictureInventory.new(root: @root, output: output).call(
+      environment: 'dev', image: 'sha256:example', image_tags: ['example:master.abc1234']
+    )
     output.string.lines.map { |line| JSON.parse(line) }
   end
 

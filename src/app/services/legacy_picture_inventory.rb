@@ -7,7 +7,9 @@ class LegacyPictureInventory
   SIGNATURES = {
     'JPEG' => ["\xFF\xD8\xFF".b],
     'PNG' => ["\x89PNG\r\n\x1A\n".b],
-    'GIF' => %w[GIF87a GIF89a]
+    'GIF' => %w[GIF87a GIF89a],
+    # The legacy uploader saves BMP thumbnails with .jpg filenames.
+    'BMP' => ['BM']
   }.freeze
   MAGICK_LIMITS = %w[
     -limit thread 1 -limit memory 64MiB -limit map 128MiB -limit disk 256MiB -limit time 15 -limit list-length 256
@@ -18,14 +20,14 @@ class LegacyPictureInventory
     @root = Pathname(root).expand_path
   end
 
-  def call(environment:, image:)
+  def call(environment:, image:, image_tags: [])
     validate_directories!
     rows = PhotoAlbumPicture.order(:id).pluck(:id, :photo_album_id, :filename)
     references = rows.filter_map { |_, _, filename| filename if filename_issue(filename).nil? }.tally
     shared_sources = {}
     actions = Hash.new(0)
 
-    write(type: 'inventory', environment: environment, image: image, rails_env: Rails.env, started_at: Time.now.utc.iso8601)
+    write(type: 'inventory', environment: environment, image: image, image_tags: image_tags, rails_env: Rails.env, started_at: Time.now.utc.iso8601)
     rows.each do |id, album_id, filename|
       issue = filename_issue(filename)
       record = { type: 'picture', id: id, album_id: album_id, filename: filename }
