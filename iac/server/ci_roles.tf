@@ -7,15 +7,17 @@ locals {
     dev = {
       subject = "repo:zeebonk/doedensonline:environment:dev"
       policies = {
-        ECRPush     = module.ecr_push_policy.arn
-        DeployState = aws_iam_policy.ci_deploy_state["dev"].arn
+        ECRPush          = module.ecr_push_policy.arn
+        DeployState      = aws_iam_policy.ci_deploy_state["dev"].arn
+        StorageProvision = aws_iam_policy.ci_storage_provision["dev"].arn
       }
     }
     prod = {
       subject = "repo:zeebonk/doedensonline:environment:prod"
       policies = {
-        ECRPush     = module.ecr_push_policy.arn
-        DeployState = aws_iam_policy.ci_deploy_state["prod"].arn
+        ECRPush          = module.ecr_push_policy.arn
+        DeployState      = aws_iam_policy.ci_deploy_state["prod"].arn
+        StorageProvision = aws_iam_policy.ci_storage_provision["prod"].arn
       }
     }
     server = {
