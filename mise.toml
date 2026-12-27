@@ -53,6 +53,44 @@ docker buildx build --load \
 description = "Auto-correct RuboCop offences"
 run = "docker compose run --rm app bundle exec rubocop --autocorrect"
 
+[tasks."pictures:inventory_legacy"]
+description = "Inventory legacy photo rows and files in the serving app container"
+usage = '''
+arg "<environment>" help="local, dev or prod"
+flag "--ssh-host <host>" help="Docker SSH host for dev or prod (hostname or IP, without a username)"
+after_long_help "Writes a private JSON Lines report to stdout. Redirect it to an operator file with umask 077."
+'''
+run = '''
+set -eu
+environment={{usage.environment | quote}}
+case "$environment" in
+  local)
+    exec docker compose exec -T -e PICTURES_INVENTORY_ENVIRONMENT=local app bin/rails pictures:inventory_legacy
+    ;;
+  dev|prod) ;;
+  *) echo 'Expected local, dev or prod' >&2; exit 1 ;;
+esac
+ssh_host={{usage.ssh_host | default(value="") | quote}}
+if [ -z "$ssh_host" ]; then
+  echo 'Pass --ssh-host for a hosted environment' >&2
+  exit 1
+fi
+
+docker_host="ssh://root@$ssh_host"
+container=$(docker --host "$docker_host" container inspect --format {{ '{{.Id}}' | quote }} "doedensonline-$environment")
+image=$(docker --host "$docker_host" container inspect --format {{ '{{.Config.Image}}' | quote }} "$container")
+mounts=$(docker --host "$docker_host" container inspect --format {{ '{{range .Mounts}}{{println .Source .Destination}}{{end}}' | quote }} "$container")
+for size in small medium large; do
+  if ! printf '%s\n' "$mounts" | grep -Fxq "/app-state/$environment/$size /app/public/images/$size"; then
+    echo "Missing legacy $size mount in doedensonline-$environment" >&2
+    exit 1
+  fi
+done
+exec docker --host "$docker_host" exec \
+  -e "PICTURES_INVENTORY_ENVIRONMENT=$environment" -e "PICTURES_INVENTORY_IMAGE=$image" \
+  "$container" bin/rails pictures:inventory_legacy
+'''
+
 [tasks."server:lint"]
 description = "Check the formatting of iac/server, run TFLint and validate it"
 dir = "{{config_root}}/iac/server"
