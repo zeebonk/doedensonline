@@ -1,12 +1,15 @@
-# Rotate album storage credentials
+# Rotate the app's AWS credentials
 
-Rotate one environment at a time. The server and app states contain credential
-material. Restrict access to both encrypted state objects, saved plans, and the
-Docker host. Keep plans private and keep credentials out of outputs, logs,
+Each environment has its own app IAM user. Add a scoped policy for each AWS
+service the app uses with this identity. The first policy covers album storage,
+and GitHub supplies the key through `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`.
+
+Rotate one environment at a time. Restrict access to the encrypted server and app
+state, saved plans, and Docker host. Keep credentials out of outputs, logs,
 tickets, and shared Docker inspection results.
 
 1. Pause deploys to the target environment while Server updates its GitHub
-   secrets. In `iac/server/storage_iam.tf`, add a new first slot and keep the
+   secrets. In `iac/server/app_iam.tf`, add a new first slot and keep the
    old one. For example, change `["a"]` to `["b", "a"]`. The first slot supplies
    both GitHub secrets.
 2. Review `mise run server:plan`. Expect one new key and two updated secrets
@@ -14,9 +17,9 @@ tickets, and shared Docker inspection results.
    apply to succeed before redeploying.
 3. Resume deploys and redeploy the target environment with a compatible app
    image. Confirm the serving container uses the new key ID without logging it.
-   Verify a test upload, image read, and deletion. If validation fails, restore
-   the old slot to first place, wait for Server apply, and redeploy. Both keys
-   remain active during validation.
+   Verify each AWS service the app uses. For album storage, test an upload, read,
+   and deletion. If validation fails, restore the old slot to first place,
+   wait for Server apply, and redeploy with the old key.
 4. After verification, remove the old slot. Review the plan for deletion of
    only the old key, merge, and confirm Server apply revokes it.
 

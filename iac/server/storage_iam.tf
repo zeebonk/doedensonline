@@ -4,13 +4,6 @@ locals {
     for environment in keys(local.github_deploy_environments) :
     environment => "arn:aws:s3:::doedensonline-storage-${environment}"
   }
-
-  # The first slot is published to GitHub. Keep the old slot during rotation
-  # until the serving app uses the new key.
-  storage_access_key_slots = {
-    dev  = ["a"]
-    prod = ["a"]
-  }
 }
 
 data "aws_iam_policy_document" "ci_storage_provision" {
@@ -76,15 +69,6 @@ resource "aws_iam_policy" "ci_storage_provision" {
   policy   = data.aws_iam_policy_document.ci_storage_provision[each.key].json
 }
 
-resource "aws_iam_user" "storage_runtime" {
-  for_each = local.github_deploy_environments
-  name     = "doedensonline-storage-${each.key}"
-  tags = {
-    project     = "doedensonline"
-    environment = each.key
-  }
-}
-
 data "aws_iam_policy_document" "storage_runtime" {
   for_each = local.github_deploy_environments
 
@@ -104,16 +88,6 @@ data "aws_iam_policy_document" "storage_runtime" {
 resource "aws_iam_user_policy" "storage_runtime" {
   for_each = local.github_deploy_environments
   name     = "AlbumPhotoStorage"
-  user     = aws_iam_user.storage_runtime[each.key].name
+  user     = aws_iam_user.app_runtime[each.key].name
   policy   = data.aws_iam_policy_document.storage_runtime[each.key].json
-}
-
-resource "aws_iam_access_key" "storage_runtime" {
-  for_each = merge([
-    for environment, slots in local.storage_access_key_slots : {
-      for slot in slots : "${environment}/${slot}" => environment
-    }
-  ]...)
-
-  user = aws_iam_user.storage_runtime[each.value].name
 }
