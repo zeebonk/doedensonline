@@ -392,8 +392,8 @@ locals {
       SMTP_USERNAME         = module.iam_user_doedensonline_ses.access_key_id
       SMTP_PASSWORD         = module.iam_user_doedensonline_ses.access_key_ses_smtp_password_v4
       CLOUDFLARE_API_TOKEN  = cloudflare_account_token.deploy.value
-      AWS_ACCESS_KEY_ID     = sensitive(aws_iam_access_key.app_runtime["${environment}/${local.app_access_key_slots[environment][0]}"].id)
-      AWS_SECRET_ACCESS_KEY = aws_iam_access_key.app_runtime["${environment}/${local.app_access_key_slots[environment][0]}"].secret
+      AWS_ACCESS_KEY_ID     = sensitive(local.app_deploy_access_keys[environment].id)
+      AWS_SECRET_ACCESS_KEY = local.app_deploy_access_keys[environment].secret
     }
   }
 }

@@ -5,6 +5,11 @@ locals {
     dev  = ["a"]
     prod = ["a"]
   }
+
+  app_deploy_access_keys = {
+    for environment, slots in local.app_access_key_slots :
+    environment => aws_iam_access_key.app_runtime["${environment}/${slots[0]}"]
+  }
 }
 
 resource "aws_iam_user" "app_runtime" {
