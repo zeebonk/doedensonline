@@ -83,7 +83,6 @@ resource "docker_container" "migrate" {
     name = docker_network.this.name
   }
 
-  # The app waits for migrations, so finish configuring the bucket before they run.
   depends_on = [module.storage]
 
   lifecycle {
