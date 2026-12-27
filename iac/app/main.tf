@@ -36,8 +36,8 @@ locals {
     "DO_SMTP_PASSWORD=${var.smtp_password}",
     "AWS_ACCESS_KEY_ID=${var.app_aws_access_key_id}",
     "AWS_SECRET_ACCESS_KEY=${var.app_aws_secret_access_key}",
-    "DO_S3_BUCKET=${aws_s3_bucket.storage.bucket}",
-    "DO_S3_REGION=${aws_s3_bucket.storage.region}",
+    "DO_S3_BUCKET=${module.storage.s3_bucket_id}",
+    "DO_S3_REGION=${module.storage.s3_bucket_region}",
     "DO_STORAGE_SERVICE=amazon",
     "SECRET_KEY_BASE=${random_bytes.secret_key_base.hex}",
   ]
@@ -84,13 +84,7 @@ resource "docker_container" "migrate" {
   }
 
   # The app waits for migrations, so finish configuring the bucket before they run.
-  depends_on = [
-    aws_s3_bucket_public_access_block.storage,
-    aws_s3_bucket_ownership_controls.storage,
-    aws_s3_bucket_server_side_encryption_configuration.storage,
-    aws_s3_bucket_versioning.storage,
-    aws_s3_bucket_lifecycle_configuration.storage,
-  ]
+  depends_on = [module.storage]
 
   lifecycle {
     postcondition {
