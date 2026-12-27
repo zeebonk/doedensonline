@@ -1,17 +1,15 @@
 # Legacy photo inventory and consistency report
 
-The inventory identifies usable photo sources and recovery work before the
-[Active Storage migration](https://github.com/zeebonk/doedensonline/issues/214).
-Track rollout progress in that issue. Keep reports, recovered photos, and
-detailed recovery decisions in private operator storage.
+Identify usable sources and recovery work before migrating photos to Active
+Storage. Keep reports, recovered photos, and recovery decisions in private
+operator storage. Track rollout progress in [issue #214](https://github.com/zeebonk/doedensonline/issues/214).
 
 ## Run the inventory
 
-Run the inventory after the preflight image deploys to dev from master. Review
-the dev report before releasing the change to prod and repeating the inventory
-and review there. Use the SSH host configured for deployment. The task checks
-that the serving container mounts all three legacy directories and records its
-image tag. Run one inventory at a time per environment.
+Scan and review dev after the preflight image deploys from `master`. Set
+`DEPLOY_SSH_HOST` to the deployment SSH host and run one scan at a time per
+environment. The task verifies all three legacy mounts and records the serving
+container's image tag.
 
 ```sh
 umask 077
@@ -21,45 +19,42 @@ mise run pictures:inventory_legacy dev --ssh-host "$DEPLOY_SSH_HOST" \
   > "$(mktemp "$report_dir/dev.XXXXXX")"
 ```
 
-After the production release, run the same task from the same shell for prod.
+After the prod release, repeat the scan and review for prod in the same shell.
 
 ```sh
 mise run pictures:inventory_legacy prod --ssh-host "$DEPLOY_SSH_HOST" \
   > "$(mktemp "$report_dir/prod.XXXXXX")"
 ```
 
-For a local Compose instance, run `mise run pictures:inventory_legacy local`
-against the running app.
+For local Compose, run `mise run pictures:inventory_legacy local` with the app running.
 
-The JSON Lines report starts with an `inventory` record and ends with a
-`summary` of picture counts by recommended action and the number of unreferenced
-entries. Check the exit status and the final record before relying on a report.
-A successful scan can still report unresolved pictures. Refresh the inventory
-during the write pause before backfill.
+## Review the report
 
-## Review sources and recover missing large photos
+Check the exit status and final `summary` before using the JSON Lines report.
+It starts with `inventory` and ends with counts by recommended action and a
+total for unreferenced entries. Review unresolved pictures even when the task
+succeeds. Refresh the report during the write pause before backfill.
 
-Each `picture` record includes the row and album IDs, the filename, and any
-available source checks with dimensions and SHA-256. Review blank, unsafe, and
-shared names manually. Use a valid large as the source for all sizes, even when
-a thumbnail is corrupt or missing.
+Each `picture` record gives the row and album IDs, filename, and available
+source checks, including dimensions and SHA-256 checksums.
 
-For every unusable large, look for a valid large JPEG in backups first. Restore
-the backup to an isolated recovery location and compare the environment, album,
-row, and filename against the backup database and live report. Use available
-thumbnails to confirm the content matches. Record the backup identity, checksum,
-and review decision. Keep recovered files outside the live directories.
+- **Blank, unsafe, or shared filename** — review manually.
+- **Valid large** — use it for all sizes, even if thumbnails are missing or corrupt.
+- **Unusable large** — look for a valid large JPEG in backups. Restore to an
+  isolated location outside the live directories. Check the environment, album,
+  row, and filename against the backup database and live report. Compare
+  available thumbnails to confirm the content. Record the backup identity,
+  checksum, and decision.
+- **No recoverable large** — mark a valid medium as degraded or get manual
+  approval to use a valid small as degraded. Resolve uncertain matches manually.
 
-If identity is uncertain, keep the row and resolve it manually. When no large
-can be recovered, mark a valid medium as degraded or obtain manual approval to
-use a valid small as degraded.
+Leave live files and picture rows in place throughout preflight.
 
 ## Preserve unreferenced files
 
-Use the `unreferenced` records to preserve a separate private copy for review.
-Keep the environment and size with each copy, verify regular-file checksums,
-and preserve symlinks as links without following them. Review directory entries
-as a unit. Leave live files and picture rows in place throughout preflight.
+Keep a separate private copy of each `unreferenced` entry with its environment
+and size. Verify regular-file checksums, preserve symlinks without following
+them, and review directory entries as a unit.
 
-Record the image tags, checks, and recovery decisions for both environments
-before moving to S3 access provisioning.
+Record both environments' image tags, checks, and recovery decisions before
+provisioning S3 access.
