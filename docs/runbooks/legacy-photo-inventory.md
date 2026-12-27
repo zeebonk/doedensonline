@@ -9,7 +9,7 @@ operator storage. Track rollout progress in [issue #214](https://github.com/zeeb
 Scan and review dev after the preflight image deploys from `master`. Set
 `DEPLOY_SSH_HOST` to the deployment SSH host and run one scan at a time per
 environment. The task verifies all three legacy mounts and records the serving
-container's image tag.
+container's image ID and tags.
 
 ```sh
 umask 077
