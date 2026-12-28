@@ -25,8 +25,6 @@ module DoedensOnline
     config.active_storage.variant_processor = :mini_magick
     config.active_storage.track_variants = true
     config.active_storage.draw_routes = false
-    # Backfill attaches existing pictures without changing their legacy timestamps.
-    config.active_storage.touch_attachment_records = false
     config.active_storage.service = if Rails.env.test?
                                       :test
                                     else

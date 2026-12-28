@@ -72,9 +72,9 @@ class AlbumImageVerification
     return if !record && !metadata['legacy']
 
     unless record && record.values_at('album_id', 'environment', 'blob_key') == [picture.photo_album_id, @environment, blob.key] &&
-           metadata.values_at('legacy', 'filename') == [true, picture.filename] &&
+           metadata['legacy'] == true && metadata['filename'].present? &&
            %w[legacy source_size origin filename sha256 degraded review_decision].all? { |key| record.fetch(key) == metadata.fetch(key) } &&
-           LegacyPictureFiles::SIZES.include?(metadata['source_size']) && metadata['degraded'] == (metadata['source_size'] != 'large') &&
+           %w[large medium small].include?(metadata['source_size']) && metadata['degraded'] == (metadata['source_size'] != 'large') &&
            (metadata['origin'] == 'live' || (metadata['origin'] == 'backup' && metadata['source_size'] == 'large')) && metadata['review_decision'].present?
       raise Invalid, 'Legacy provenance differs from manifest'
     end

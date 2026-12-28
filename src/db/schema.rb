@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_28_081255) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_28_093227) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -72,7 +72,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_28_081255) do
 
   create_table "photo_album_pictures", force: :cascade do |t|
     t.integer "photo_album_id", null: false
-    t.string "filename"
     t.datetime "created_at", precision: nil
     t.datetime "updated_at", precision: nil
     t.integer "position"

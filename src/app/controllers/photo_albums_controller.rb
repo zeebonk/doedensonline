@@ -1,11 +1,10 @@
 class PhotoAlbumsController < ApplicationController
   before_action :load_photo_album,         only: %i[show edit remove update destroy]
   before_action :check_photo_album_author, only: %i[update destroy]
-  around_action :with_photo_album_writes, only: %i[create destroy]
 
   # GET /photo_albums
   def index
-    @photo_albums = PhotoAlbum.includes(photo_album_pictures: { image_attachment: :blob })
+    @photo_albums = PhotoAlbum.includes(:photo_album_pictures)
                               .order(created_at: :desc)
                               .page(params[:page])
                               .per(6)
@@ -14,7 +13,7 @@ class PhotoAlbumsController < ApplicationController
   # GET /photo_albums/1
   def show
     @current_user = current_user
-    @pictures = @photo_album.photo_album_pictures.includes(image_attachment: :blob)
+    @pictures = @photo_album.photo_album_pictures
     @photo_album_comments = PhotoAlbumComment.where(photo_album_id: @photo_album.id).order(:created_at).to_a
   end
 

@@ -24,7 +24,6 @@ class PhotoAlbumPicturesControllerTest < ActionDispatch::IntegrationTest
   end
 
   def teardown
-    PhotoAlbumWrites.resume!
     delete_all_records
   end
 
@@ -215,14 +214,12 @@ class PhotoAlbumPicturesControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t('flash.photo_albums.some_pictures_failed'), flash[:error]
   end
 
-  test 'serves only signed-in album derivatives and keeps the legacy grid links' do
-    legacy = @photo_album.photo_album_pictures.create!(filename: 'old.jpg')
+  test 'serves only signed-in album derivatives' do
     post photo_album_pictures_path(@photo_album), params: { file: [uploaded_jpeg_fixture] }
     picture = @photo_album.photo_album_pictures.last
     path = photo_album_picture_image_path(@photo_album, picture, :small)
 
     get photo_album_path(@photo_album)
-    assert_select "img[src='/images/small/#{legacy.filename}']"
     assert_select "img[src='#{path}']"
 
     get path
@@ -231,7 +228,7 @@ class PhotoAlbumPicturesControllerTest < ActionDispatch::IntegrationTest
     assert_equal 'image/jpeg', response.media_type
     assert_equal picture.image.variant(:small).image.download, response.body.b
 
-    get photo_album_picture_image_path(@photo_album, legacy, :small)
+    get '/images/small/legacy.jpg'
     assert_response :not_found
     get photo_album_picture_image_path(@photo_album, picture, :original)
     assert_response :not_found
@@ -245,26 +242,8 @@ class PhotoAlbumPicturesControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to sign_in_path
   end
 
-  test 'pause rejects direct requests while leaving browsing available' do
-    @user.update!(isadmin: true)
-    PhotoAlbumWrites.pause!
-
-    post photo_album_pictures_path(@photo_album), params: { file: [uploaded_jpeg_fixture] }
-    assert_response :service_unavailable
-    post destroy_many_photo_album_pictures_path(@photo_album), params: { selected: [1] }
-    assert_response :service_unavailable
-    post photo_albums_path, params: { photo_album: { title: 'Paused' } }
-    assert_response :service_unavailable
-    delete photo_album_path(@photo_album)
-    assert_response :service_unavailable
-    delete user_path(@user)
-    assert_response :service_unavailable
-    get photo_album_path(@photo_album)
-    assert_response :success
-  end
-
   test 'deletion purges unshared tracked objects after commit and keeps them after rollback' do
-    @photo_album.photo_album_pictures.create!(filename: 'remaining.jpg')
+    create_picture!(@photo_album)
     post photo_album_pictures_path(@photo_album), params: { file: [uploaded_jpeg_fixture] }
     picture = @photo_album.photo_album_pictures.last
     blob = picture.image.blob
@@ -299,8 +278,8 @@ class PhotoAlbumPicturesControllerTest < ActionDispatch::IntegrationTest
   # POST /photo_albums/:photo_album_id/pictures/destroy_many
 
   test "destroy_many deletes the selected pictures" do
-    p1 = PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'one.jpg')
-    p2 = PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'two.jpg')
+    p1 = create_picture!(@photo_album)
+    p2 = create_picture!(@photo_album)
 
     assert_difference('PhotoAlbumPicture.count', -1) do
       post "/photo_albums/#{@photo_album.id}/pictures/destroy_many", params: { selected: [p1.id.to_s] }
@@ -320,7 +299,7 @@ class PhotoAlbumPicturesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "destroy_many refuses to delete the last picture of an album" do
-    only = PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'only.jpg')
+    only = create_picture!(@photo_album)
 
     assert_no_difference('PhotoAlbumPicture.count') do
       post "/photo_albums/#{@photo_album.id}/pictures/destroy_many", params: { selected: [only.id.to_s] }
@@ -333,8 +312,8 @@ class PhotoAlbumPicturesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "destroy_many refuses when selection would empty the album" do
-    p1 = PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'one.jpg')
-    p2 = PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'two.jpg')
+    p1 = create_picture!(@photo_album)
+    p2 = create_picture!(@photo_album)
 
     assert_no_difference('PhotoAlbumPicture.count') do
       post "/photo_albums/#{@photo_album.id}/pictures/destroy_many", params: {

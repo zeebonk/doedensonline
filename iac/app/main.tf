@@ -19,12 +19,6 @@ locals {
   name       = "doedensonline-${terraform.workspace}"
   state_path = "/app-state/${terraform.workspace}"
 
-  volumes = {
-    small  = "/app/public/images/small"
-    medium = "/app/public/images/medium"
-    large  = "/app/public/images/large"
-  }
-
   container_env = [
     "RAILS_ENV=${local.env.rails_env}",
     "DATABASE_HOST=${docker_container.postgres.name}",
@@ -118,14 +112,6 @@ resource "docker_container" "app" {
     internal = 8080
     external = local.env.port
     ip       = "127.0.0.1"
-  }
-
-  dynamic "volumes" {
-    for_each = local.volumes
-    content {
-      host_path      = "${local.state_path}/${volumes.key}"
-      container_path = volumes.value
-    }
   }
 
   networks_advanced {

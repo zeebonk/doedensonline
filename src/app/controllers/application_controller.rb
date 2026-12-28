@@ -13,10 +13,6 @@ class ApplicationController < ActionController::Base
     input.gsub('../', '/')
   end
 
-  def with_photo_album_writes(&)
-    head :service_unavailable unless PhotoAlbumWrites.admit(&)
-  end
-
   def is_authorized
     return if controller_name == 'home' && %w[sign_in destroy_session authenticate password_forgotten reset_password].include?(action_name)
 

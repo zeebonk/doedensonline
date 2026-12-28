@@ -10,7 +10,7 @@ class PhotoAlbumTest < ActiveSupport::TestCase
   test "destroy deletes the comments and pictures" do
     photo_album = photo_albums(:one)
     photo_album.photo_album_comments.create!(message: 'Hi', user: users(:two))
-    photo_album.photo_album_pictures.create!(filename: 'test.jpg')
+    create_picture!(photo_album)
 
     photo_album.destroy!
 
@@ -19,7 +19,7 @@ class PhotoAlbumTest < ActiveSupport::TestCase
   end
 
   test "delete fails while the album has pictures" do
-    photo_albums(:one).photo_album_pictures.create!(filename: 'test.jpg')
+    create_picture!(photo_albums(:one))
     assert_raises(ActiveRecord::InvalidForeignKey) { photo_albums(:one).delete }
   end
 end
