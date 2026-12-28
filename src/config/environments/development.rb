@@ -1,4 +1,6 @@
 DoedensOnline::Application.configure do
+  config.active_job.queue_adapter = :solid_queue
+
   config.cache_classes = false
 
   config.eager_load = false

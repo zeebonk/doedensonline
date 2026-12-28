@@ -37,3 +37,6 @@ mise tasks
 ```
 
 `mise run <task> --help` shows the arguments of a task.
+
+See the [Solid Queue runbook](docs/runbooks/solid-queue.md) for worker checks
+and job recovery.
