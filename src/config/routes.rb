@@ -9,6 +9,7 @@ DoedensOnline::Application.routes.draw do
     resources :pictures, controller: 'photo_album_pictures', only: %i[index create] do
       post :destroy_many, on: :collection
     end
+    get 'pictures/:picture_id/image/:size', to: 'photo_album_images#show', as: :picture_image, format: false
   end
   resources :users
 

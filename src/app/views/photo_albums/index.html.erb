@@ -11,7 +11,7 @@
   <% for photo_album in @photo_albums %>
     <div class="photo-album">
       <% if (preview = photo_album.photo_album_pictures.first) %>
-  	    <%= link_to image_tag("/images/medium/#{preview.filename}"), photo_album %>
+        <%= link_to image_tag(album_picture_path(preview, :medium)), photo_album %>
       <% end %>
   	  <h3><%=h photo_album.title %></h3>
     </div>

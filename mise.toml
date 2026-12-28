@@ -60,38 +60,41 @@ arg "<environment>" help="local, dev or prod"
 flag "--ssh-host <host>" help="Docker SSH host for dev or prod (hostname or IP, without a username)"
 after_long_help "Writes a private JSON Lines report to stdout. Redirect it to an operator file with umask 077."
 '''
-run = '''
-set -eu
-environment={{usage.environment | quote}}
-case "$environment" in
-  local)
-    exec docker compose exec -T -e PICTURES_INVENTORY_ENVIRONMENT=local app bin/rails pictures:inventory_legacy
-    ;;
-  dev|prod) ;;
-  *) echo 'Expected local, dev or prod' >&2; exit 1 ;;
-esac
-ssh_host={{usage.ssh_host | default(value="") | quote}}
-if [ -z "$ssh_host" ]; then
-  echo 'Pass --ssh-host for a hosted environment' >&2
-  exit 1
-fi
+run = '''sh scripts/pictures-task.sh inventory_legacy {{usage.environment | quote}} {{usage.ssh_host | default(value="") | quote}}'''
 
-docker_host="ssh://root@$ssh_host"
-container=$(docker --host "$docker_host" container inspect --format {{ '{{.Id}}' | quote }} "doedensonline-$environment")
-image=$(docker --host "$docker_host" container inspect --format {{ '{{.Image}}' | quote }} "$container")
-image_tags=$(docker --host "$docker_host" image inspect --format {{ '{{range .RepoTags}}{{println .}}{{end}}' | quote }} "$image")
-mounts=$(docker --host "$docker_host" container inspect --format {{ '{{range .Mounts}}{{println .Source .Destination}}{{end}}' | quote }} "$container")
-for size in small medium large; do
-  if ! printf '%s\n' "$mounts" | grep -Fxq "/app-state/$environment/$size /app/public/images/$size"; then
-    echo "Missing legacy $size mount in doedensonline-$environment" >&2
-    exit 1
-  fi
-done
-exec docker --host "$docker_host" exec \
-  -e "PICTURES_INVENTORY_ENVIRONMENT=$environment" -e "PICTURES_INVENTORY_IMAGE=$image" \
-  -e "PICTURES_INVENTORY_IMAGE_TAGS=$image_tags" \
-  "$container" bin/rails pictures:inventory_legacy
+[tasks."pictures:pause_writes"]
+description = "Pause album photo writes and drain in-flight requests in the serving app container"
+usage = '''
+arg "<environment>" help="local, dev or prod"
+flag "--ssh-host <host>" help="Docker SSH host for dev or prod (hostname or IP, without a username)"
 '''
+run = '''sh scripts/pictures-task.sh pause_writes {{usage.environment | quote}} {{usage.ssh_host | default(value="") | quote}}'''
+
+[tasks."pictures:resume_writes"]
+description = "Resume album photo writes in the serving app container"
+usage = '''
+arg "<environment>" help="local, dev or prod"
+flag "--ssh-host <host>" help="Docker SSH host for dev or prod (hostname or IP, without a username)"
+'''
+run = '''sh scripts/pictures-task.sh resume_writes {{usage.environment | quote}} {{usage.ssh_host | default(value="") | quote}}'''
+
+[tasks."pictures:migrate_to_active_storage"]
+description = "Backfill legacy photos from an inventory on stdin in the serving app container"
+usage = '''
+arg "<environment>" help="local, dev or prod"
+flag "--ssh-host <host>" help="Docker SSH host for dev or prod (hostname or IP, without a username)"
+after_long_help "Writes a private JSON Lines manifest to stdout. Redirect it to an operator file with umask 077."
+'''
+run = '''sh scripts/pictures-task.sh migrate_to_active_storage {{usage.environment | quote}} {{usage.ssh_host | default(value="") | quote}}'''
+
+[tasks."pictures:verify_active_storage"]
+description = "Verify original photos and stored variants against a manifest on stdin in the serving app container"
+usage = '''
+arg "<environment>" help="local, dev or prod"
+flag "--ssh-host <host>" help="Docker SSH host for dev or prod (hostname or IP, without a username)"
+after_long_help "Redirect stdout to a private verification report. Use /dev/null when the environment has only new uploads."
+'''
+run = '''sh scripts/pictures-task.sh verify_active_storage {{usage.environment | quote}} {{usage.ssh_host | default(value="") | quote}}'''
 
 [tasks."server:lint"]
 description = "Check the formatting of iac/server, run TFLint and validate it"

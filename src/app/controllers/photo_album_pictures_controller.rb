@@ -3,9 +3,12 @@ class PhotoAlbumPicturesController < ApplicationController
 
   before_action :load_photo_album
   before_action :check_photo_album_author, only: %i[create destroy_many]
+  around_action :with_photo_album_writes, only: %i[create destroy_many]
 
   # GET /photo_albums/:photo_album_id/pictures
-  def index; end
+  def index
+    load_pictures
+  end
 
   # POST /photo_albums/:photo_album_id/pictures
   def create
@@ -13,28 +16,13 @@ class PhotoAlbumPicturesController < ApplicationController
 
     if files.empty?
       flash.now[:error] = t('flash.photo_albums.no_pictures_selected_upload')
-      return render action: 'index'
-    end
-
-    written_filenames = []
-    begin
-      PhotoAlbumPicture.transaction do
-        files.each do |file|
-          picture = UploadPicture.new(file)
-          create_images picture
-          written_filenames << picture.filename
-          PhotoAlbumPicture.create!(
-            photo_album_id: @photo_album.id,
-            filename: picture.filename
-          )
-        end
-      end
+    elsif add_pictures(files)
       flash.now[:notice] = t('flash.photo_albums.pictures_added')
-    rescue UploadPicture::InvalidUpload, ActiveRecord::ActiveRecordError, StandardError
-      written_filenames.each { |fn| remove_images fn }
+    else
       flash.now[:error] = t('flash.photo_albums.some_pictures_failed')
     end
 
+    load_pictures
     render action: 'index'
   end
 
@@ -43,19 +31,33 @@ class PhotoAlbumPicturesController < ApplicationController
     if params[:selected].blank?
       flash.now[:error] = t('flash.photo_albums.no_pictures_selected_destroy')
     else
-      selected = @photo_album.photo_album_pictures.where(id: params[:selected])
-      if selected.count >= @photo_album.photo_album_pictures.count
-        flash.now[:error] = t('flash.photo_albums.cannot_destroy_last_picture')
-      else
-        selected.each(&:destroy)
-        flash.now[:notice] = t('flash.photo_albums.pictures_destroyed')
+      @photo_album.with_lock do
+        selected = @photo_album.photo_album_pictures.where(id: params[:selected])
+        if selected.count >= @photo_album.photo_album_pictures.count
+          flash.now[:error] = t('flash.photo_albums.cannot_destroy_last_picture')
+        else
+          selected.each(&:destroy!)
+          flash.now[:notice] = t('flash.photo_albums.pictures_destroyed')
+        end
       end
     end
 
+    load_pictures
     render action: 'index'
   end
 
   private
+
+  def add_pictures(files)
+    PhotoAlbumUpload.call(@photo_album, files)
+  rescue StandardError => e
+    Rails.logger.error("Photo upload failed for album #{@photo_album.id}: #{e.class}")
+    false
+  end
+
+  def load_pictures
+    @pictures = @photo_album.photo_album_pictures.includes(image_attachment: :blob)
+  end
 
   def load_photo_album
     @photo_album = PhotoAlbum.find_by(id: params[:photo_album_id])

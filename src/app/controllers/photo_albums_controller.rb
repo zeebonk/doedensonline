@@ -1,10 +1,11 @@
 class PhotoAlbumsController < ApplicationController
   before_action :load_photo_album,         only: %i[show edit remove update destroy]
   before_action :check_photo_album_author, only: %i[update destroy]
+  around_action :with_photo_album_writes, only: %i[create destroy]
 
   # GET /photo_albums
   def index
-    @photo_albums = PhotoAlbum.includes(:photo_album_pictures)
+    @photo_albums = PhotoAlbum.includes(photo_album_pictures: { image_attachment: :blob })
                               .order(created_at: :desc)
                               .page(params[:page])
                               .per(6)
@@ -13,6 +14,7 @@ class PhotoAlbumsController < ApplicationController
   # GET /photo_albums/1
   def show
     @current_user = current_user
+    @pictures = @photo_album.photo_album_pictures.includes(image_attachment: :blob)
     @photo_album_comments = PhotoAlbumComment.where(photo_album_id: @photo_album.id).order(:created_at).to_a
   end
 
@@ -38,37 +40,9 @@ class PhotoAlbumsController < ApplicationController
     @photo_album.valid?
     @photo_album.errors.add(:pictures, t('flash.photo_albums_errors.no_pictures_selected')) if files.empty?
 
-    success = false
-    written_filenames = []
-
-    if @photo_album.errors.empty?
-      PhotoAlbum.transaction do
-        @photo_album.save!
-        files.each do |file|
-          picture = UploadPicture.new(file)
-          create_images picture
-          written_filenames << picture.filename
-          PhotoAlbumPicture.create!(
-            photo_album_id: @photo_album.id,
-            filename: picture.filename
-          )
-        end
-        success = true
-      rescue UploadPicture::InvalidUpload
-        @photo_album.errors.add(:pictures, t('flash.photo_albums_errors.unsupported_image'))
-        raise ActiveRecord::Rollback
-      rescue ActiveRecord::ActiveRecordError
-        raise ActiveRecord::Rollback
-      end
-      written_filenames.each { |fn| remove_images fn } unless success
-    end
-
-    if success
+    if @photo_album.errors.empty? && save_with_pictures(files)
       flash[:notice] = t('flash.photo_albums.created')
-      targets = User.where(notify_photo_album: true).where.not(id: current_user.id)
-      targets.each do |target|
-        Mailer.notify_new_photo_album(target.email, @photo_album, current_user).deliver_now
-      end
+      ActiveRecord.after_all_transactions_commit { notify_subscribers }
       redirect_to(@photo_album)
     else
       render action: "new"
@@ -95,6 +69,25 @@ class PhotoAlbumsController < ApplicationController
   end
 
   private
+
+  def save_with_pictures(files)
+    PhotoAlbumUpload.call(@photo_album, files)
+  rescue AlbumImage::Invalid
+    @photo_album.errors.add(:pictures, t('flash.photo_albums_errors.unsupported_image'))
+    false
+  rescue StandardError => e
+    Rails.logger.error("Photo album creation failed: #{e.class}")
+    @photo_album.errors.add(:pictures, t('flash.photo_albums.some_pictures_failed'))
+    false
+  end
+
+  def notify_subscribers
+    User.where(notify_photo_album: true).where.not(id: current_user.id).find_each do |target|
+      Mailer.notify_new_photo_album(target.email, @photo_album, current_user).deliver_now
+    rescue StandardError => e
+      Rails.logger.error("Photo album #{@photo_album.id} notification failed for user #{target.id}: #{e.class}")
+    end
+  end
 
   def photo_album_params
     params.expect(photo_album: %i[title description])

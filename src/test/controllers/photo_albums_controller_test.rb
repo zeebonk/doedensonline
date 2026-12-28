@@ -1,21 +1,14 @@
 require 'test_helper'
 
 class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
+  self.use_transactional_tests = false
+
   def setup
     ActionMailer::Base.delivery_method = :test
     ActionMailer::Base.perform_deliveries = true
     ActionMailer::Base.deliveries.clear
 
     delete_all_records
-
-    # Clean up any image files leaked by prior tests in the suite.
-    %w[small medium large].each do |size|
-      Rails.public_path.glob("images/#{size}/*").each do |path|
-        next if %w[temp.bmp preview.jpg].include?(File.basename(path))
-
-        File.delete(path)
-      end
-    end
 
     @user = create_user!(
       first_name: 'Alice',
@@ -43,6 +36,10 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'preview.jpg')
 
     sign_in_as @user
+  end
+
+  def teardown
+    delete_all_records
   end
 
   def uploaded_jpeg_fixture
@@ -147,11 +144,11 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "create re-renders new with validation errors when title and description blank" do
-    before = Rails.public_path.glob('images/large/*').size
+    before = ActiveStorage::Blob.count
     assert_no_difference('PhotoAlbum.count') do
       post '/photo_albums', params: { photo_album: { title: '', description: '', pictures: [uploaded_jpeg_fixture] } }
     end
-    after = Rails.public_path.glob('images/large/*').size
+    after = ActiveStorage::Blob.count
 
     assert_response :success
     assert_template 'new'
@@ -175,13 +172,8 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     assert_equal @user.id, album.user_id
     assert_equal 2, album.photo_album_pictures.count
 
-    album.photo_album_pictures.each do |picture|
-      %w[large medium small].each do |size|
-        path = Rails.public_path.join('images', size, picture.filename)
-        assert File.exist?(path), "expected #{size} variant at #{path}"
-        File.delete(path)
-      end
-    end
+    assert_equal [1, 2], album.photo_album_pictures.pluck(:position)
+    album.photo_album_pictures.each { |picture| assert_stored_picture(picture) }
   end
 
   test "create notifies subscribers" do
@@ -195,13 +187,60 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to album
     assert_equal 1, ActionMailer::Base.deliveries.size
     assert_equal ['bob@example.com'], ActionMailer::Base.deliveries.first.to
+  end
 
-    PhotoAlbumPicture.where(photo_album_id: album.id).find_each do |picture|
-      %w[large medium small].each do |size|
-        path = Rails.public_path.join('images', size, picture.filename)
-        FileUtils.rm_f(path)
+  test 'create accepts PNG and animated GIF without changing original bytes' do
+    with_generated_upload('PNG', '-size', '12x9', 'xc:none') do |png, png_bytes|
+      with_generated_upload('GIF', '-size', '15x8', '-delay', '12', 'xc:red', 'xc:blue', '-loop', '0') do |gif, gif_bytes|
+        post '/photo_albums', params: { photo_album: { title: 'Mixed', description: 'Photo formats', pictures: [png, gif] } }
+
+        album = PhotoAlbum.last
+        assert_redirected_to album
+        first, second = album.photo_album_pictures.to_a
+        assert_stored_picture(first, png_bytes)
+        assert_stored_picture(second, gif_bytes)
       end
     end
+  end
+
+  test 'mail failure leaves the committed batch intact' do
+    failure = lambda do |*|
+      assert PhotoAlbum.exists?(title: 'Committed before email')
+      assert_equal 1, PhotoAlbum.find_by!(title: 'Committed before email').photo_album_pictures.count
+      raise IOError, 'simulated mail failure'
+    end
+    with_replaced_method(Mailer, :notify_new_photo_album, failure) do
+      post '/photo_albums', params: { photo_album: { title: 'Committed before email', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
+    end
+
+    assert_redirected_to PhotoAlbum.last
+    assert_stored_picture(PhotoAlbum.last.photo_album_pictures.first)
+    assert_empty ActionMailer::Base.deliveries
+  end
+
+  test 'storage failure removes only the failed batch and sends no email' do
+    existing = AlbumImageStaging.with_batch do |batch|
+      Rails.root.join('test/fixtures/files/sample.jpg').open('rb') do |file|
+        source = AlbumImage.new(file, filename: 'existing.jpg')
+        @photo_album.photo_album_pictures.create!(image: batch.prepare(source))
+      end
+    end
+    service = ActiveStorage::Blob.service
+    upload = service.method(:upload)
+    failure = lambda do |key, io, **options|
+      upload.call(key, io, **options)
+      raise IOError, 'simulated lost upload response'
+    end
+    objects = Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) }
+    assert_no_difference(['PhotoAlbum.count', 'PhotoAlbumPicture.count', 'ActiveStorage::Blob.count']) do
+      with_replaced_method(service, :upload, failure) do
+        post '/photo_albums', params: { photo_album: { title: 'Broken', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
+      end
+    end
+    assert_template 'new'
+    assert_equal(objects, Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) })
+    assert_stored_picture(existing)
+    assert_empty ActionMailer::Base.deliveries
   end
 
   test "create does not email the author even when they have notify_photo_album" do
@@ -216,13 +255,6 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     album = PhotoAlbum.last
     assert_equal 1, ActionMailer::Base.deliveries.size
     assert_equal ['bob@example.com'], ActionMailer::Base.deliveries.first.to
-
-    PhotoAlbumPicture.where(photo_album_id: album.id).find_each do |picture|
-      %w[large medium small].each do |size|
-        path = Rails.public_path.join('images', size, picture.filename)
-        FileUtils.rm_f(path)
-      end
-    end
   end
 
   test "create sends no email when validation fails" do
@@ -236,7 +268,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
   test "create rejects unsupported file types and writes no images" do
     bad_file = uploaded_bad_extension_fixture
 
-    before = Rails.public_path.glob('images/large/*').size
+    before = ActiveStorage::Blob.count
     assert_no_difference('PhotoAlbum.count') do
       post '/photo_albums', params: { photo_album: {
         title: 'New album',
@@ -244,7 +276,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
         pictures: [bad_file]
       } }
     end
-    after = Rails.public_path.glob('images/large/*').size
+    after = ActiveStorage::Blob.count
 
     assert_response :success
     assert_template 'new'
