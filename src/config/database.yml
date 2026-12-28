@@ -5,7 +5,8 @@ default: &default
   username: <%= ENV.fetch('DATABASE_USERNAME', 'postgres') %>
   password: <%= ENV['DATABASE_PASSWORD'] %>
   database: <%= ENV.fetch('DATABASE_NAME', 'doedensonline') %>
-  max_connections: <%= ENV.fetch('RAILS_MAX_THREADS', 5) %>
+  # The worker needs two job connections plus polling and heartbeat connections.
+  max_connections: <%= [Integer(ENV.fetch('RAILS_MAX_THREADS', 5)), 4].max %>
 
 development:
   <<: *default
