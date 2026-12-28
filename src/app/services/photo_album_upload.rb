@@ -13,6 +13,7 @@ class PhotoAlbumUpload
         blobs.each_with_index do |blob, index|
           album.photo_album_pictures.create!(image: blob, position: position + index + 1)
         end
+        yield if block_given?
         true
       end
     end

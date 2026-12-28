@@ -1,6 +1,8 @@
 require 'test_helper'
 
 class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   self.use_transactional_tests = false
 
   def setup
@@ -176,17 +178,20 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     album.photo_album_pictures.each { |picture| assert_stored_picture(picture) }
   end
 
-  test "create notifies subscribers" do
-    post '/photo_albums', params: { photo_album: {
-      title: 'New album',
-      description: 'Holiday photos',
-      pictures: [uploaded_jpeg_fixture]
-    } }
+  test 'create publishes an album and queues one job per opted-in reader except the author' do
+    @user.update!(notify_photo_album: true)
+    second = create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_photo_album: true)
+    create_user!(first_name: 'David', last_name: 'Dunn', email: 'david@example.com', password: 'secret', notify_news: true, notify_photo_album: false)
+
+    assert_enqueued_jobs 2, only: SubscriberNotificationJob do
+      post '/photo_albums', params: { photo_album: { title: 'New album', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
+    end
 
     album = PhotoAlbum.last
     assert_redirected_to album
-    assert_equal 1, ActionMailer::Base.deliveries.size
-    assert_equal ['bob@example.com'], ActionMailer::Base.deliveries.first.to
+    assert_enqueued_with(job: SubscriberNotificationJob, args: ['PhotoAlbum', album.id, @subscriber.id])
+    assert_enqueued_with(job: SubscriberNotificationJob, args: ['PhotoAlbum', album.id, second.id])
+    assert_empty ActionMailer::Base.deliveries
   end
 
   test 'create accepts PNG and animated GIF without changing original bytes' do
@@ -203,22 +208,24 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test 'mail failure leaves the committed batch intact' do
-    failure = lambda do |*|
-      assert PhotoAlbum.exists?(title: 'Committed before email')
-      assert_equal 1, PhotoAlbum.find_by!(title: 'Committed before email').photo_album_pictures.count
-      raise IOError, 'simulated mail failure'
-    end
-    with_replaced_method(Mailer, :notify_new_photo_album, failure) do
-      post '/photo_albums', params: { photo_album: { title: 'Committed before email', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
+  test 'a queue insert failure rolls back the album and removes staged images' do
+    create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_photo_album: true)
+    service = ActiveStorage::Blob.service
+    objects = Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) }
+
+    assert_no_difference(['PhotoAlbum.count', 'PhotoAlbumPicture.count', 'ActiveStorage::Blob.count', 'SolidQueue::Job.count']) do
+      with_second_notification_insert_failure do
+        post '/photo_albums', params: { photo_album: { title: 'Rollback', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
+      end
     end
 
-    assert_redirected_to PhotoAlbum.last
-    assert_stored_picture(PhotoAlbum.last.photo_album_pictures.first)
-    assert_empty ActionMailer::Base.deliveries
+    assert_template 'new'
+    assert assigns(:photo_album).new_record?
+    assert_equal I18n.t('flash.notifications.enqueue_failed'), flash[:error]
+    assert_equal(objects, Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) })
   end
 
-  test 'storage failure removes only the failed batch and sends no email' do
+  test 'storage failure removes only the failed batch and queues no notifications' do
     existing = create_picture!(@photo_album)
     service = ActiveStorage::Blob.service
     upload = service.method(:upload)
@@ -235,29 +242,15 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     assert_template 'new'
     assert_equal(objects, Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) })
     assert_stored_picture(existing)
-    assert_empty ActionMailer::Base.deliveries
+    assert_no_enqueued_jobs only: SubscriberNotificationJob
   end
 
-  test "create does not email the author even when they have notify_photo_album" do
-    @user.update_attribute(:notify_photo_album, true)
-
-    post '/photo_albums', params: { photo_album: {
-      title: 'New album',
-      description: 'Holiday photos',
-      pictures: [uploaded_jpeg_fixture]
-    } }
-
-    album = PhotoAlbum.last
-    assert_equal 1, ActionMailer::Base.deliveries.size
-    assert_equal ['bob@example.com'], ActionMailer::Base.deliveries.first.to
-  end
-
-  test "create sends no email when validation fails" do
+  test 'invalid albums queue no notifications' do
     assert_no_difference('PhotoAlbum.count') do
       post '/photo_albums', params: { photo_album: { title: 'Title', description: 'Desc' } }
     end
 
-    assert_equal 0, ActionMailer::Base.deliveries.size
+    assert_no_enqueued_jobs only: SubscriberNotificationJob
   end
 
   test "create rejects unsupported file types and writes no images" do

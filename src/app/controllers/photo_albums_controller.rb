@@ -41,7 +41,6 @@ class PhotoAlbumsController < ApplicationController
 
     if @photo_album.errors.empty? && save_with_pictures(files)
       flash[:notice] = t('flash.photo_albums.created')
-      ActiveRecord.after_all_transactions_commit { notify_subscribers }
       redirect_to(@photo_album)
     else
       render action: "new"
@@ -70,7 +69,11 @@ class PhotoAlbumsController < ApplicationController
   private
 
   def save_with_pictures(files)
-    PhotoAlbumUpload.call(@photo_album, files)
+    PhotoAlbumUpload.call(@photo_album, files) { SubscriberNotificationJob.enqueue_for(@photo_album) }
+  rescue ActiveJob::EnqueueError => e
+    Rails.logger.error("Photo album notification enqueue failed for author_id=#{current_user.id}: #{e.class}")
+    flash.now[:error] = t('flash.notifications.enqueue_failed')
+    false
   rescue AlbumImage::Invalid
     @photo_album.errors.add(:pictures, t('flash.photo_albums_errors.unsupported_image'))
     false
@@ -78,14 +81,6 @@ class PhotoAlbumsController < ApplicationController
     Rails.logger.error("Photo album creation failed: #{e.class}")
     @photo_album.errors.add(:pictures, t('flash.photo_albums.some_pictures_failed'))
     false
-  end
-
-  def notify_subscribers
-    User.where(notify_photo_album: true).where.not(id: current_user.id).find_each do |target|
-      Mailer.notify_new_photo_album(target.email, @photo_album, current_user).deliver_now
-    rescue StandardError => e
-      Rails.logger.error("Photo album #{@photo_album.id} notification failed for user #{target.id}: #{e.class}")
-    end
   end
 
   def photo_album_params

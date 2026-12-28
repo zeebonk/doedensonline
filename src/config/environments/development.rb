@@ -16,6 +16,8 @@ DoedensOnline::Application.configure do
   config.action_mailer.smtp_settings = {
     address: ENV.fetch("DO_SMTP_HOST", nil),
     port: 587,
+    open_timeout: 5,
+    read_timeout: 5,
     user_name: ENV.fetch("DO_SMTP_USERNAME", nil),
     password: ENV.fetch("DO_SMTP_PASSWORD", nil),
     authentication: :plain,
