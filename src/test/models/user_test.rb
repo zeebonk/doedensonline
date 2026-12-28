@@ -4,7 +4,7 @@ class UserTest < ActiveSupport::TestCase
   test "destroy deletes the user's content and the comments and pictures on it" do
     NewsComment.create!(message: 'Hi', news_item: news_items(:one), user: users(:two))
     PhotoAlbumComment.create!(message: 'Hi', photo_album: photo_albums(:one), user: users(:two))
-    photo_albums(:one).photo_album_pictures.create!(filename: 'test.jpg')
+    create_picture!(photo_albums(:one))
 
     users(:one).destroy!
 

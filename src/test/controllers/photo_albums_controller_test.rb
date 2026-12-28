@@ -33,7 +33,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
       description: 'Summer trip',
       user_id: @user.id
     )
-    PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'preview.jpg')
+    create_picture!(@photo_album)
 
     sign_in_as @user
   end
@@ -219,12 +219,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'storage failure removes only the failed batch and sends no email' do
-    existing = AlbumImageStaging.with_batch do |batch|
-      Rails.root.join('test/fixtures/files/sample.jpg').open('rb') do |file|
-        source = AlbumImage.new(file, filename: 'existing.jpg')
-        @photo_album.photo_album_pictures.create!(image: batch.prepare(source))
-      end
-    end
+    existing = create_picture!(@photo_album)
     service = ActiveStorage::Blob.service
     upload = service.method(:upload)
     failure = lambda do |key, io, **options|
@@ -316,7 +311,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "destroy cascades to the album's pictures" do
-    PhotoAlbumPicture.create!(photo_album_id: @photo_album.id, filename: 'two.jpg')
+    create_picture!(@photo_album)
 
     assert_difference('PhotoAlbum.count', -1) do
       assert_difference('PhotoAlbumPicture.count', -2) do

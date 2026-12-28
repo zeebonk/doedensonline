@@ -6,8 +6,7 @@ class PhotoAlbumPicture < ApplicationRecord
     end
   end
 
-  validates :filename, presence: true, unless: -> { image.attached? }
-  validate :validate_image, if: -> { image.attached? }
+  validate :validate_image
 
   before_create :assign_position
   before_destroy :remember_image, prepend: true
@@ -23,6 +22,11 @@ class PhotoAlbumPicture < ApplicationRecord
   end
 
   def validate_image
+    unless image.attached?
+      errors.add(:image, :blank)
+      return
+    end
+
     blob = image.blob
     types = blob.metadata['legacy'] ? AlbumImage::FORMATS : AlbumImage::FORMATS.except('BMP')
     errors.add(:image, :invalid) unless types.values.any? { |type, *| type == blob.content_type } && blob.byte_size.to_i.between?(1, AlbumImage::MAX_BYTES)
@@ -34,6 +38,5 @@ class PhotoAlbumPicture < ApplicationRecord
 
   def cleanup_images
     AlbumImageCleanup.purge(@destroyed_image_key) if @destroyed_image_key
-    LegacyPictureFiles.delete_unshared(id, filename)
   end
 end

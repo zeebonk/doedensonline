@@ -3,7 +3,6 @@ class PhotoAlbumPicturesController < ApplicationController
 
   before_action :load_photo_album
   before_action :check_photo_album_author, only: %i[create destroy_many]
-  around_action :with_photo_album_writes, only: %i[create destroy_many]
 
   # GET /photo_albums/:photo_album_id/pictures
   def index
@@ -56,7 +55,7 @@ class PhotoAlbumPicturesController < ApplicationController
   end
 
   def load_pictures
-    @pictures = @photo_album.photo_album_pictures.includes(image_attachment: :blob)
+    @pictures = @photo_album.photo_album_pictures.reload
   end
 
   def load_photo_album

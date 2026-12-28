@@ -13,7 +13,7 @@ nl:
       photo_album_comment:
         message: Reactie
       photo_album_picture:
-        filename: Bestand
+        image: Foto
         photo_album_id: Fotoalbum
       user:
         email: E-mail adres
@@ -47,8 +47,9 @@ nl:
               blank: Een reactie moet tekst bevatten
         photo_album_picture:
           attributes:
-            filename:
+            image:
               blank: moet worden ingevuld
+              invalid: is ongeldig.
             photo_album_id:
               blank: moet worden ingevuld
         user:

@@ -13,6 +13,15 @@ class ActiveSupport::TestCase
     User.create!(attrs)
   end
 
+  def create_picture!(album, filename: 'sample.jpg', metadata: {})
+    Rails.root.join('test/fixtures/files/sample.jpg').open('rb') do |file|
+      source = AlbumImage.new(file, filename: filename)
+      AlbumImageStaging.with_batch do |batch|
+        album.photo_album_pictures.create!(image: batch.prepare(source, metadata: metadata))
+      end
+    end
+  end
+
   # Deletes the children before their parents, as the foreign keys require.
   def delete_all_records
     [ActiveStorage::Attachment, ActiveStorage::VariantRecord, ActiveStorage::Blob,
@@ -26,7 +35,6 @@ class ActionDispatch::IntegrationTest
   end
 
   def assert_stored_picture(picture, original = Rails.root.join('test/fixtures/files/sample.jpg').binread)
-    assert_nil picture.filename
     assert_equal original, picture.image.blob.download
     assert_equal Digest::SHA256.hexdigest(original), picture.image.blob.metadata['sha256']
     AlbumImage::BOUNDS.each_key do |size|

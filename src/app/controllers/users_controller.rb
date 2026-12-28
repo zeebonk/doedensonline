@@ -2,7 +2,6 @@ class UsersController < ApplicationController
   layout 'default'
 
   before_action :return_to_home_if_user_not_admin
-  around_action :with_photo_album_writes, only: :destroy
 
   # GET /users
   def index
