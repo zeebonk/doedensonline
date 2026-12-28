@@ -16,6 +16,10 @@
 
 .photo-album img
 {
+	width: 208px;
+	height: 156px;
+	object-fit: cover;
+	object-position: center;
 	margin-left: 37px;
 	margin-top: 37px;
 }
@@ -67,6 +71,10 @@
 
 #pictures-wrapper li img
 {
+  width: 90px;
+  height: 90px;
+  object-fit: cover;
+  object-position: center;
   position: relative;
   top: 9px;
   left: 9px;

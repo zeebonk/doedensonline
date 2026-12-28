@@ -1,19 +1,8 @@
 require 'digest'
 require 'json'
-require 'open3'
 
 class LegacyPictureInventory
-  SIZES = %w[large medium small].freeze
-  SIGNATURES = {
-    'JPEG' => ["\xFF\xD8\xFF".b],
-    'PNG' => ["\x89PNG\r\n\x1A\n".b],
-    'GIF' => %w[GIF87a GIF89a],
-    # The legacy uploader saves BMP thumbnails with .jpg filenames.
-    'BMP' => ['BM']
-  }.freeze
-  MAGICK_LIMITS = %w[
-    -limit thread 1 -limit memory 64MiB -limit map 128MiB -limit disk 256MiB -limit time 15 -limit list-length 256
-  ].freeze
+  SIZES = LegacyPictureFiles::SIZES
 
   def initialize(output:, root: Rails.public_path.join('images'))
     @output = output
@@ -23,13 +12,13 @@ class LegacyPictureInventory
   def call(environment:, image:, image_tags: [])
     validate_directories!
     rows = PhotoAlbumPicture.order(:id).pluck(:id, :photo_album_id, :filename)
-    references = rows.filter_map { |_, _, filename| filename if filename_issue(filename).nil? }.tally
+    references = rows.filter_map { |_, _, filename| filename if LegacyPictureFiles.filename_issue(filename).nil? }.tally
     shared_sources = {}
     actions = Hash.new(0)
 
     write(type: 'inventory', environment: environment, image: image, image_tags: image_tags, rails_env: Rails.env, started_at: Time.now.utc.iso8601)
     rows.each do |id, album_id, filename|
-      issue = filename_issue(filename)
+      issue = LegacyPictureFiles.filename_issue(filename)
       record = { type: 'picture', id: id, album_id: album_id, filename: filename }
       if issue
         record[:filename_issue] = issue
@@ -58,13 +47,6 @@ class LegacyPictureInventory
 
       raise "Legacy image directory is missing or resolves through a symlink: #{directory}"
     end
-  end
-
-  def filename_issue(filename)
-    return 'blank' if filename.blank?
-    return 'unsafe' if filename.bytesize > 255 || filename.in?(%w[. .. .keep]) || filename.match?(%r{[/\\\p{Cntrl}]})
-
-    nil
   end
 
   def sources_for(filename)
@@ -107,11 +89,8 @@ class LegacyPictureInventory
       before = file.stat
       return { status: 'unsafe' } unless before.file?
 
-      signature = file.read(8).to_s
-      format = SIGNATURES.keys.find { |name| signature.start_with?(*SIGNATURES.fetch(name)) }
-      file.rewind
-      dimensions = decode(file, format) if format
-      file.rewind
+      format = AlbumImage.detect(file)
+      dimensions = AlbumImage.decode(file, format) if format
       digest = Digest::SHA256.new
       while (chunk = file.read(64 * 1024))
         digest.update(chunk)
@@ -131,18 +110,6 @@ class LegacyPictureInventory
     { status: 'unsafe' }
   rescue Errno::EACCES, Errno::EPERM, Errno::EIO
     { status: 'unreadable' }
-  end
-
-  def decode(file, format)
-    # Read pixel data for every frame. Header-only probes can accept truncated JPEGs.
-    output, _, status = Open3.capture3(
-      'magick', *MAGICK_LIMITS, '-regard-warnings', "#{format}:-", '-format', "%w %h\n", '-write', 'info:', 'null:',
-      stdin_data: file, binmode: true
-    )
-    match = /\A([1-9]\d*) ([1-9]\d*)\n/.match(output)
-    match.captures.map(&:to_i) if status.success? && match
-  rescue Errno::ENOENT
-    raise 'ImageMagick (magick) is required to decode legacy pictures'
   end
 
   def write(record)

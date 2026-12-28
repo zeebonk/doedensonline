@@ -18,4 +18,4 @@ RUN bundle install
 
 COPY . .
 
-RUN bundle exec rails assets:precompile RAILS_ENV=production
+RUN SECRET_KEY_BASE_DUMMY=1 DO_STORAGE_SERVICE=local RAILS_ENV=production bundle exec rails assets:precompile

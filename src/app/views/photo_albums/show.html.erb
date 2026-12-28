@@ -39,9 +39,9 @@
 
 <div id="pictures-wrapper">
 	<ul>
-		<% for picture in @photo_album.photo_album_pictures %>
+		<% for picture in @pictures %>
 			<li>
-        <%= link_to image_tag("/images/small/#{picture.filename}"), "/images/large/#{picture.filename}", :rel => 'album' %>
+        <%= link_to image_tag(album_picture_path(picture, :small)), album_picture_path(picture, :large), :rel => 'album' %>
 			</li>
 		<% end %>
 	</ul>

@@ -1,0 +1,21 @@
+test:
+  service: Disk
+  root: <%= Rails.root.join('tmp/storage', Process.pid.to_s) %>
+
+local:
+  service: Disk
+  root: <%= Rails.root.join('storage') %>
+
+<% if Rails.configuration.active_storage.service == :amazon %>
+amazon:
+  service: S3
+  bucket: <%= ENV.fetch('DO_S3_BUCKET').presence&.to_json || raise('DO_S3_BUCKET is empty') %>
+  region: <%= ENV.fetch('DO_S3_REGION').presence&.to_json || raise('DO_S3_REGION is empty') %>
+  access_key_id: <%= ENV.fetch('AWS_ACCESS_KEY_ID').presence&.to_json || raise('AWS_ACCESS_KEY_ID is empty') %>
+  secret_access_key: <%= ENV.fetch('AWS_SECRET_ACCESS_KEY').presence&.to_json || raise('AWS_SECRET_ACCESS_KEY is empty') %>
+  public: false
+  retry_mode: standard
+  max_attempts: 3
+  http_open_timeout: 3
+  http_read_timeout: 10
+<% end %>

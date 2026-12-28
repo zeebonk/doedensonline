@@ -20,7 +20,7 @@
 		</p>
 	<% end %>
 
-	<% if @photo_album.photo_album_pictures.count > 0 %>
+	<% if @pictures.any? %>
 	<%= form_tag destroy_many_photo_album_pictures_path(@photo_album) do %>
 		<p>
 			<label><%= t('.remove_pictures_label') %></label>
@@ -28,10 +28,10 @@
 		<p>
 			<div id="pictures-wrapper">
 			<ul>
-			<% for picture in @photo_album.photo_album_pictures -%>
+			<% for picture in @pictures -%>
 				<li>
 				<a href="#">
-				<%= image_tag "/images/small/#{picture.filename} " %>
+				<%= image_tag album_picture_path(picture, :small) %>
 				</a>
 				<%= check_box_tag 'selected[]', picture.id, false, :class => 'checkbox' %>
 				</li>

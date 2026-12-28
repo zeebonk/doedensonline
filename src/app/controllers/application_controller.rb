@@ -13,16 +13,8 @@ class ApplicationController < ActionController::Base
     input.gsub('../', '/')
   end
 
-  def create_images(image)
-    image.create_large_image
-    image.create_medium_image
-    image.create_small_image
-  end
-
-  def remove_images(filename)
-    FileUtils.remove_file Rails.public_path.join('images', 'small', filename).to_s, true
-    FileUtils.remove_file Rails.public_path.join('images', 'medium', filename).to_s, true
-    FileUtils.remove_file Rails.public_path.join('images', 'large', filename).to_s, true
+  def with_photo_album_writes(&)
+    head :service_unavailable unless PhotoAlbumWrites.admit(&)
   end
 
   def is_authorized
