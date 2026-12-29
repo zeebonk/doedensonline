@@ -208,20 +208,19 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test 'a queue insert failure rolls back the album and removes staged images' do
+  test 'a queue insert failure bubbles up, rolls back the album and removes staged images' do
     create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_photo_album: true)
     service = ActiveStorage::Blob.service
     objects = Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) }
 
     assert_no_difference(['PhotoAlbum.count', 'PhotoAlbumPicture.count', 'ActiveStorage::Blob.count', 'SolidQueue::Job.count']) do
       with_second_notification_insert_failure do
-        post '/photo_albums', params: { photo_album: { title: 'Rollback', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
+        assert_raises(SolidQueue::Job::EnqueueError) do
+          post '/photo_albums', params: { photo_album: { title: 'Rollback', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
+        end
       end
     end
 
-    assert_template 'new'
-    assert assigns(:photo_album).new_record?
-    assert_equal I18n.t('flash.notifications.enqueue_failed'), flash[:error]
     assert_equal(objects, Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) })
   end
 

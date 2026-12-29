@@ -109,7 +109,7 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
 
     assert_no_difference(['NewsItem.count', 'SolidQueue::Job.count']) do
       with_second_notification_insert_failure do
-        assert_raises(ActiveJob::EnqueueError) do
+        assert_raises(SolidQueue::Job::EnqueueError) do
           post '/news', params: { news_item: { message: 'Rollback' } }
         end
       end

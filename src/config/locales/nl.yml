@@ -88,8 +88,6 @@ nl:
       destroyed: Nieuwtje succesvol verwijderd.
       item_not_found: Opgegeven nieuwtje is niet gevonden!
       updated: Het nieuwtje is succesvol aangepast.
-    notifications:
-      enqueue_failed: Publiceren is tijdelijk niet mogelijk. Probeer het opnieuw.
     photo_album_comments:
       album_not_found: Fotoalbum om reactie bij te plaatsen bestaat niet.
       comment_not_found: Opgegeven reactie is niet gevonden!

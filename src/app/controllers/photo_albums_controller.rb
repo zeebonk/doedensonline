@@ -70,10 +70,8 @@ class PhotoAlbumsController < ApplicationController
 
   def save_with_pictures(files)
     PhotoAlbumUpload.call(@photo_album, files) { SubscriberNotificationJob.enqueue_for(@photo_album) }
-  rescue ActiveJob::EnqueueError => e
-    Rails.logger.error("Photo album notification enqueue failed for author_id=#{current_user.id}: #{e.class}")
-    flash.now[:error] = t('flash.notifications.enqueue_failed')
-    false
+  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError
+    raise
   rescue AlbumImage::Invalid
     @photo_album.errors.add(:pictures, t('flash.photo_albums_errors.unsupported_image'))
     false

@@ -21,8 +21,6 @@ class SubscriberNotificationJob < ApplicationJob
 
       raise ActiveJob::EnqueueError, 'Subscriber notification enqueue was rejected'
     end
-  rescue SolidQueue::Job::EnqueueError => e
-    raise ActiveJob::EnqueueError, e.message
   end
 
   def perform(content_type, content_id, recipient_id)
