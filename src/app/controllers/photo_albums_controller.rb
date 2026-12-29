@@ -70,12 +70,11 @@ class PhotoAlbumsController < ApplicationController
 
   def save_with_pictures(files)
     PhotoAlbumUpload.call(@photo_album, files) { SubscriberNotificationJob.enqueue_for(@photo_album) }
-  rescue ActiveJob::EnqueueError, SolidQueue::Job::EnqueueError
-    raise
   rescue AlbumImage::Invalid
     @photo_album.errors.add(:pictures, t('flash.photo_albums_errors.unsupported_image'))
     false
-  rescue StandardError => e
+  rescue ActiveRecord::RecordInvalid, ActiveStorage::IntegrityError, MiniMagick::Error,
+         Aws::S3::Errors::ServiceError, Seahorse::Client::NetworkingError, IOError, SystemCallError => e
     Rails.logger.error("Photo album creation failed: #{e.class}")
     @photo_album.errors.add(:pictures, t('flash.photo_albums.some_pictures_failed'))
     false
