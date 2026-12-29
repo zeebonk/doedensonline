@@ -69,7 +69,7 @@ class PhotoAlbumsController < ApplicationController
   private
 
   def save_with_pictures(files)
-    PhotoAlbumUpload.call(@photo_album, files) { SubscriberNotificationJob.enqueue_for(@photo_album) }
+    PhotoAlbumUpload.call(@photo_album, files) { PhotoAlbumSubscriberNotificationJob.enqueue_for(@photo_album) }
   rescue AlbumImage::Invalid
     @photo_album.errors.add(:pictures, t('flash.photo_albums_errors.unsupported_image'))
     false

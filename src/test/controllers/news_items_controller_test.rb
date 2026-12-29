@@ -89,7 +89,7 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
     second = create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_news: true)
     create_user!(first_name: 'David', last_name: 'Dunn', email: 'david@example.com', password: 'secret', notify_news: false)
 
-    assert_enqueued_jobs 2, only: SubscriberNotificationJob do
+    assert_enqueued_jobs 2, only: NewsSubscriberNotificationJob do
       assert_difference('NewsItem.count', 1) do
         post '/news', params: { news_item: { message: 'Hello world' } }
       end
@@ -99,8 +99,8 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to controller: 'news_items', action: 'index'
     assert_equal 'Nieuwtje succesvol toegevoegd.', flash[:notice]
     assert_equal @user.id, news.user_id
-    assert_enqueued_with(job: SubscriberNotificationJob, args: ['NewsItem', news.id, @subscriber.id])
-    assert_enqueued_with(job: SubscriberNotificationJob, args: ['NewsItem', news.id, second.id])
+    assert_enqueued_with(job: NewsSubscriberNotificationJob, args: [news.id, @subscriber.id])
+    assert_enqueued_with(job: NewsSubscriberNotificationJob, args: [news.id, second.id])
     assert_empty ActionMailer::Base.deliveries
   end
 
@@ -108,7 +108,7 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
     create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_news: true)
 
     assert_no_difference(['NewsItem.count', 'SolidQueue::Job.count']) do
-      with_second_notification_insert_failure do
+      with_second_notification_insert_failure(NewsSubscriberNotificationJob) do
         assert_raises(SolidQueue::Job::EnqueueError) do
           post '/news', params: { news_item: { message: 'Rollback' } }
         end
@@ -124,7 +124,7 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_template 'new'
     assert_includes assigns(:news_item).errors[:message], 'Een nieuwtje moet tekst bevatten'
-    assert_no_enqueued_jobs only: SubscriberNotificationJob
+    assert_no_enqueued_jobs only: NewsSubscriberNotificationJob
   end
 
   # GET /news/:id

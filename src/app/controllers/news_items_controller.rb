@@ -68,7 +68,7 @@ class NewsItemsController < ApplicationController
     NewsItem.transaction(requires_new: true) do
       next false unless @news_item.save
 
-      SubscriberNotificationJob.enqueue_for(@news_item)
+      NewsSubscriberNotificationJob.enqueue_for(@news_item)
       true
     end
   end

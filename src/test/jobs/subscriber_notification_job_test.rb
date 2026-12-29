@@ -12,12 +12,11 @@ class SubscriberNotificationJobTest < ActiveSupport::TestCase
   end
 
   test 'delivers news and album notifications to the current address' do
-    [@news, @album].each do |content|
-      SubscriberNotificationJob.perform_later(content.class.name, content.id, @recipient.id)
-    end
+    NewsSubscriberNotificationJob.perform_later(@news.id, @recipient.id)
+    PhotoAlbumSubscriberNotificationJob.perform_later(@album.id, @recipient.id)
     @recipient.update!(email: 'updated@example.com')
 
-    perform_enqueued_jobs(only: SubscriberNotificationJob)
+    perform_enqueued_jobs(only: [NewsSubscriberNotificationJob, PhotoAlbumSubscriberNotificationJob])
 
     assert_equal [%w[updated@example.com], %w[updated@example.com]], ActionMailer::Base.deliveries.map(&:to)
     assert_equal %w[notify_new_news notify_new_photo_album].map { |action| I18n.t("mailer.subjects.#{action}") },
@@ -26,27 +25,27 @@ class SubscriberNotificationJobTest < ActiveSupport::TestCase
 
   test 'uses the current preference for each type of publication' do
     @recipient.update!(notify_news: false)
-    SubscriberNotificationJob.perform_now('NewsItem', @news.id, @recipient.id)
+    NewsSubscriberNotificationJob.perform_now(@news.id, @recipient.id)
     assert_empty ActionMailer::Base.deliveries
 
     @recipient.update!(notify_news: true, notify_photo_album: false)
-    SubscriberNotificationJob.perform_now('PhotoAlbum', @album.id, @recipient.id)
+    PhotoAlbumSubscriberNotificationJob.perform_now(@album.id, @recipient.id)
     assert_empty ActionMailer::Base.deliveries
   end
 
   test 'skips deleted content and deleted recipients' do
     @news.destroy!
-    SubscriberNotificationJob.perform_now('NewsItem', @news.id, @recipient.id)
+    NewsSubscriberNotificationJob.perform_now(@news.id, @recipient.id)
     assert_empty ActionMailer::Base.deliveries
 
     @recipient.destroy!
-    SubscriberNotificationJob.perform_now('PhotoAlbum', @album.id, @recipient.id)
+    PhotoAlbumSubscriberNotificationJob.perform_now(@album.id, @recipient.id)
     assert_empty ActionMailer::Base.deliveries
   end
 
   test 'a transient SMTP failure schedules a retry that can deliver successfully' do
-    with_solid_queue_notifications do
-      job = SubscriberNotificationJob.perform_later('NewsItem', @news.id, @recipient.id)
+    with_solid_queue_notifications(NewsSubscriberNotificationJob) do
+      job = NewsSubscriberNotificationJob.perform_later(@news.id, @recipient.id)
       with_replaced_method(Mailer, :notify_new_news, ->(*) { raise Net::ReadTimeout }) do
         claim_notification.perform
       end
@@ -66,8 +65,8 @@ class SubscriberNotificationJobTest < ActiveSupport::TestCase
   end
 
   test 'a permanent SMTP failure is recorded without retrying or removing the publication' do
-    with_solid_queue_notifications do
-      job = SubscriberNotificationJob.perform_later('PhotoAlbum', @album.id, @recipient.id)
+    with_solid_queue_notifications(PhotoAlbumSubscriberNotificationJob) do
+      job = PhotoAlbumSubscriberNotificationJob.perform_later(@album.id, @recipient.id)
       with_replaced_method(Mailer, :notify_new_photo_album, ->(*) { raise Net::SMTPFatalError, 'Mailbox unavailable' }) do
         assert_raises(Net::SMTPFatalError) { claim_notification.perform }
       end
@@ -81,8 +80,8 @@ class SubscriberNotificationJobTest < ActiveSupport::TestCase
   end
 
   test 'the last transient SMTP failure is recorded after four retries' do
-    with_solid_queue_notifications do
-      job = SubscriberNotificationJob.perform_later('NewsItem', @news.id, @recipient.id)
+    with_solid_queue_notifications(NewsSubscriberNotificationJob) do
+      job = NewsSubscriberNotificationJob.perform_later(@news.id, @recipient.id)
       with_replaced_method(Mailer, :notify_new_news, ->(*) { raise Net::ReadTimeout }) do
         4.times do
           claim_notification.perform

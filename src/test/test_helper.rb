@@ -38,14 +38,14 @@ class ActiveSupport::TestCase
     receiver.define_singleton_method(method, original) if original.owner == singleton
   end
 
-  def with_solid_queue_notifications
+  def with_solid_queue_notifications(job_class)
     require 'active_job/queue_adapters/solid_queue_adapter'
     adapter = ActiveJob::QueueAdapters::SolidQueueAdapter.new
-    with_replaced_method(SubscriberNotificationJob, :queue_adapter, -> { adapter }) { yield adapter }
+    with_replaced_method(job_class, :queue_adapter, -> { adapter }) { yield adapter }
   end
 
-  def with_second_notification_insert_failure(&)
-    with_solid_queue_notifications do
+  def with_second_notification_insert_failure(job_class, &)
+    with_solid_queue_notifications(job_class) do
       create = SolidQueue::Job.method(:create!)
       inserted = []
       fail_second = lambda do |**attributes|

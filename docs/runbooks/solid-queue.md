@@ -88,14 +88,15 @@ resuming processing.
 
 ## Subscriber notifications
 
-News and album publication enqueue one `SubscriberNotificationJob` per
-eligible subscriber on the `notifications` queue. Job logs include the
-Active Job ID, publication type and ID, and recipient ID. The worker checks
-the current subscription and email address at delivery time. SMTP connection
-and read timeouts are five seconds each. Transient SMTP failures can retry
-four times with increasing delays. Permanent failures and exhausted retries
-appear in failed executions. Check delivery logs before retrying a failed
-job because SMTP may have accepted the message on an earlier attempt.
+News and album publication enqueue a `NewsSubscriberNotificationJob` or
+`PhotoAlbumSubscriberNotificationJob` per eligible subscriber on the
+`notifications` queue. Job logs include the Active Job ID, publication type
+and ID, and recipient ID. The worker checks the current subscription and
+email address at delivery time. SMTP connection and read timeouts are five
+seconds each. Transient SMTP failures can retry four times with increasing
+delays. Permanent failures and exhausted retries appear in failed executions.
+Check delivery logs before retrying a failed job because SMTP may have
+accepted the message on an earlier attempt.
 
 On dev, publish a news item and an album with controlled recipients. Confirm
 that both requests return before delivery, the intended recipients receive
