@@ -1,4 +1,4 @@
-class NewsSubscriberNotificationJob < SubscriberNotificationJob
+class NotifyNewsSubscriberJob < SubscriberNotificationJob
   def self.enqueue_for(news_item)
     enqueue_for_subscribers(news_item, User.where(notify_news: true))
   end

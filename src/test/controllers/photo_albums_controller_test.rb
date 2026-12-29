@@ -183,14 +183,14 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     second = create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_photo_album: true)
     create_user!(first_name: 'David', last_name: 'Dunn', email: 'david@example.com', password: 'secret', notify_news: true, notify_photo_album: false)
 
-    assert_enqueued_jobs 2, only: PhotoAlbumSubscriberNotificationJob do
+    assert_enqueued_jobs 2, only: NotifyPhotoAlbumSubscriberJob do
       post '/photo_albums', params: { photo_album: { title: 'New album', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
     end
 
     album = PhotoAlbum.last
     assert_redirected_to album
-    assert_enqueued_with(job: PhotoAlbumSubscriberNotificationJob, args: [album.id, @subscriber.id])
-    assert_enqueued_with(job: PhotoAlbumSubscriberNotificationJob, args: [album.id, second.id])
+    assert_enqueued_with(job: NotifyPhotoAlbumSubscriberJob, args: [album.id, @subscriber.id])
+    assert_enqueued_with(job: NotifyPhotoAlbumSubscriberJob, args: [album.id, second.id])
     assert_empty ActionMailer::Base.deliveries
   end
 
@@ -214,7 +214,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     objects = Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) }
 
     assert_no_difference(['PhotoAlbum.count', 'PhotoAlbumPicture.count', 'ActiveStorage::Blob.count', 'SolidQueue::Job.count']) do
-      with_second_notification_insert_failure(PhotoAlbumSubscriberNotificationJob) do
+      with_second_notification_insert_failure(NotifyPhotoAlbumSubscriberJob) do
         assert_raises(SolidQueue::Job::EnqueueError) do
           post '/photo_albums', params: { photo_album: { title: 'Rollback', description: 'Photo', pictures: [uploaded_jpeg_fixture] } }
         end
@@ -241,7 +241,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
     assert_template 'new'
     assert_equal(objects, Dir.glob(File.join(service.root, '**', '*')).select { |path| File.file?(path) })
     assert_stored_picture(existing)
-    assert_no_enqueued_jobs only: PhotoAlbumSubscriberNotificationJob
+    assert_no_enqueued_jobs only: NotifyPhotoAlbumSubscriberJob
   end
 
   test 'invalid albums queue no notifications' do
@@ -249,7 +249,7 @@ class PhotoAlbumsControllerTest < ActionDispatch::IntegrationTest
       post '/photo_albums', params: { photo_album: { title: 'Title', description: 'Desc' } }
     end
 
-    assert_no_enqueued_jobs only: PhotoAlbumSubscriberNotificationJob
+    assert_no_enqueued_jobs only: NotifyPhotoAlbumSubscriberJob
   end
 
   test "create rejects unsupported file types and writes no images" do

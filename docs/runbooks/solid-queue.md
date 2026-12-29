@@ -88,8 +88,8 @@ resuming processing.
 
 ## Subscriber notifications
 
-News and album publication enqueue a `NewsSubscriberNotificationJob` or
-`PhotoAlbumSubscriberNotificationJob` per eligible subscriber on the
+News and album publication enqueue a `NotifyNewsSubscriberJob` or
+`NotifyPhotoAlbumSubscriberJob` per eligible subscriber on the
 `notifications` queue. Job logs include the Active Job ID, publication type
 and ID, and recipient ID. The worker checks the current subscription and
 email address at delivery time. SMTP connection and read timeouts are five

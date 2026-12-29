@@ -1,4 +1,4 @@
-class PhotoAlbumSubscriberNotificationJob < SubscriberNotificationJob
+class NotifyPhotoAlbumSubscriberJob < SubscriberNotificationJob
   def self.enqueue_for(album)
     enqueue_for_subscribers(album, User.where(notify_photo_album: true))
   end
