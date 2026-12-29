@@ -85,3 +85,25 @@ heartbeats after release.
 For an image rollback, leave the additive queue tables in place. Stop workers
 before restoring a database backup and review queued operations before
 resuming processing.
+
+## Subscriber notifications
+
+News and album publication enqueue a `NotifyNewsSubscriberJob` or
+`NotifyPhotoAlbumSubscriberJob` per eligible subscriber on the
+`notifications` queue. Job logs include the Active Job ID, publication type
+and ID, and recipient ID. The worker checks the current subscription and
+email address at delivery time. SMTP connection and read timeouts are five
+seconds each. Transient SMTP failures can retry four times with increasing
+delays. Permanent failures and exhausted retries appear in failed executions.
+Check delivery logs before retrying a failed job because SMTP may have
+accepted the message on an earlier attempt.
+
+On dev, publish a news item and an album with controlled recipients. Confirm
+that both requests return before delivery, the intended recipients receive
+mail, and the queue drains. In production, check the queue and delivery logs
+for the first normal news and album publications. Use the production
+subscriber list only for real publications.
+
+Before rolling back to the image that sends notifications during the request,
+pause publishing and let the current worker drain notifications. Review
+scheduled and failed notifications before changing images.

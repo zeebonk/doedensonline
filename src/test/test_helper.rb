@@ -27,6 +27,36 @@ class ActiveSupport::TestCase
     [ActiveStorage::Attachment, ActiveStorage::VariantRecord, ActiveStorage::Blob,
      NewsComment, NewsItem, PhotoAlbumComment, PhotoAlbumPicture, PhotoAlbum, User].each(&:delete_all)
   end
+
+  def with_replaced_method(receiver, method, replacement)
+    original = receiver.method(method)
+    receiver.define_singleton_method(method, replacement)
+    yield
+  ensure
+    singleton = receiver.singleton_class
+    singleton.remove_method(method)
+    receiver.define_singleton_method(method, original) if original.owner == singleton
+  end
+
+  def with_solid_queue_notifications(job_class)
+    require 'active_job/queue_adapters/solid_queue_adapter'
+    adapter = ActiveJob::QueueAdapters::SolidQueueAdapter.new
+    with_replaced_method(job_class, :queue_adapter, -> { adapter }) { yield adapter }
+  end
+
+  def with_second_notification_insert_failure(job_class, &)
+    with_solid_queue_notifications(job_class) do
+      create = SolidQueue::Job.method(:create!)
+      inserted = []
+      fail_second = lambda do |**attributes|
+        attributes[:queue_name] = nil if inserted.any?
+        create.call(**attributes).tap { |job| inserted << job.id }
+      end
+      with_replaced_method(SolidQueue::Job, :create!, fail_second, &)
+      assert_equal 1, inserted.size
+      assert_not SolidQueue::Job.exists?(inserted.first), 'the earlier queue insert should roll back'
+    end
+  end
 end
 
 class ActionDispatch::IntegrationTest
@@ -51,15 +81,5 @@ class ActionDispatch::IntegrationTest
       type = AlbumImage::FORMATS.fetch(format).first
       yield Rack::Test::UploadedFile.new(file.path, type, true), File.binread(file.path)
     end
-  end
-
-  def with_replaced_method(receiver, method, replacement)
-    original = receiver.method(method)
-    receiver.define_singleton_method(method, replacement)
-    yield
-  ensure
-    singleton = receiver.singleton_class
-    singleton.remove_method(method)
-    receiver.define_singleton_method(method, original) if original.owner == singleton
   end
 end

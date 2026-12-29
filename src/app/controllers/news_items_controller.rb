@@ -30,12 +30,8 @@ class NewsItemsController < ApplicationController
     @news_item.message = root_src_img_tag(@news_item.message)
     @news_item.user_id = current_user.id
 
-    if @news_item.save
+    if save_with_notifications
       flash[:notice] = t('flash.news.created')
-      targets = User.where(notify_news: true).where.not(id: current_user.id)
-      targets.each do |target|
-        Mailer.notify_new_news(target.email, @news_item, current_user).deliver_now
-      end
       redirect_to action: 'index'
     else
       render action: "new"
@@ -67,6 +63,15 @@ class NewsItemsController < ApplicationController
   end
 
   private
+
+  def save_with_notifications
+    NewsItem.transaction(requires_new: true) do
+      next false unless @news_item.save
+
+      NotifyNewsSubscriberJob.enqueue_for(@news_item)
+      true
+    end
+  end
 
   def news_item_params
     params.expect(news_item: [:message])

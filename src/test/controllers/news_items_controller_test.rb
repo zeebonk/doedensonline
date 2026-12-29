@@ -1,6 +1,8 @@
 require 'test_helper'
 
 class NewsItemsControllerTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+
   def setup
     ActionMailer::Base.delivery_method = :test
     ActionMailer::Base.perform_deliveries = true
@@ -82,25 +84,36 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
 
   # POST /news
 
-  test "create saves news_item and notifies subscribers" do
-    assert_difference('NewsItem.count', 1) do
-      post '/news', params: { news_item: { message: 'Hello world' } }
+  test 'create publishes news and queues one job per opted-in reader except the author' do
+    @user.update!(notify_news: true)
+    second = create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_news: true)
+    create_user!(first_name: 'David', last_name: 'Dunn', email: 'david@example.com', password: 'secret', notify_news: false)
+
+    assert_enqueued_jobs 2, only: NotifyNewsSubscriberJob do
+      assert_difference('NewsItem.count', 1) do
+        post '/news', params: { news_item: { message: 'Hello world' } }
+      end
     end
 
+    news = assigns(:news_item)
     assert_redirected_to controller: 'news_items', action: 'index'
     assert_equal 'Nieuwtje succesvol toegevoegd.', flash[:notice]
-    assert_equal @user.id, assigns(:news_item).user_id
-    assert_equal 1, ActionMailer::Base.deliveries.size
-    assert_equal ['bob@example.com'], ActionMailer::Base.deliveries.first.to
+    assert_equal @user.id, news.user_id
+    assert_enqueued_with(job: NotifyNewsSubscriberJob, args: [news.id, @subscriber.id])
+    assert_enqueued_with(job: NotifyNewsSubscriberJob, args: [news.id, second.id])
+    assert_empty ActionMailer::Base.deliveries
   end
 
-  test "create does not email the author even when they have notify_news" do
-    @user.update_attribute(:notify_news, true)
+  test 'a queue insert failure bubbles up and rolls back the news and earlier queue insert' do
+    create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_news: true)
 
-    post '/news', params: { news_item: { message: 'Hello again' } }
-
-    assert_equal 1, ActionMailer::Base.deliveries.size
-    assert_equal ['bob@example.com'], ActionMailer::Base.deliveries.first.to
+    assert_no_difference(['NewsItem.count', 'SolidQueue::Job.count']) do
+      with_second_notification_insert_failure(NotifyNewsSubscriberJob) do
+        assert_raises(SolidQueue::Job::EnqueueError) do
+          post '/news', params: { news_item: { message: 'Rollback' } }
+        end
+      end
+    end
   end
 
   test "create re-renders new on validation failure" do
@@ -111,7 +124,7 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_template 'new'
     assert_includes assigns(:news_item).errors[:message], 'Een nieuwtje moet tekst bevatten'
-    assert_equal 0, ActionMailer::Base.deliveries.size
+    assert_no_enqueued_jobs only: NotifyNewsSubscriberJob
   end
 
   # GET /news/:id
