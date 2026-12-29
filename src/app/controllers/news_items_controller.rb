@@ -71,10 +71,6 @@ class NewsItemsController < ApplicationController
       SubscriberNotificationJob.enqueue_for(@news_item)
       true
     end
-  rescue ActiveJob::EnqueueError => e
-    Rails.logger.error("News notification enqueue failed for author_id=#{current_user.id}: #{e.class}")
-    flash.now[:error] = t('flash.notifications.enqueue_failed')
-    false
   end
 
   def news_item_params

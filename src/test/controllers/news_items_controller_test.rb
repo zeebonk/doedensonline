@@ -104,18 +104,16 @@ class NewsItemsControllerTest < ActionDispatch::IntegrationTest
     assert_empty ActionMailer::Base.deliveries
   end
 
-  test 'a queue insert failure rolls back the news and earlier queue insert' do
+  test 'a queue insert failure bubbles up and rolls back the news and earlier queue insert' do
     create_user!(first_name: 'Carol', last_name: 'Clark', email: 'carol@example.com', password: 'secret', notify_news: true)
 
     assert_no_difference(['NewsItem.count', 'SolidQueue::Job.count']) do
       with_second_notification_insert_failure do
-        post '/news', params: { news_item: { message: 'Rollback' } }
+        assert_raises(ActiveJob::EnqueueError) do
+          post '/news', params: { news_item: { message: 'Rollback' } }
+        end
       end
     end
-
-    assert_template 'new'
-    assert assigns(:news_item).new_record?
-    assert_equal I18n.t('flash.notifications.enqueue_failed'), flash[:error]
   end
 
   test "create re-renders new on validation failure" do
