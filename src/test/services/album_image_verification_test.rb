@@ -2,31 +2,28 @@ require 'test_helper'
 
 class AlbumImageVerificationTest < ActiveSupport::TestCase
   setup do
-    @metadata = {
-      legacy: true, filename: 'legacy.jpg', source_size: 'large', origin: 'live',
-      degraded: false, review_decision: 'inventory verified large source'
-    }
-    @picture = create_picture!(photo_albums(:one), filename: 'legacy.jpg', metadata: @metadata)
-    @entry = @metadata.merge(
-      type: 'picture', id: @picture.id, album_id: @picture.photo_album_id, environment: 'local',
-      blob_key: @picture.image.blob.key, sha256: @picture.image.blob.metadata.fetch('sha256')
-    )
+    @picture = create_picture!(photo_albums(:one))
   end
 
-  test 'verifies migrated originals and new uploads against a Stage 3 manifest' do
+  test 'verifies migrated originals and new uploads' do
+    blob = @picture.image.blob
+    blob.update!(metadata: blob.metadata.merge(legacy: true, filename: 'legacy.jpg', source_size: 'large', origin: 'live'))
     create_picture!(photo_albums(:one))
 
-    result, records = verify(@entry)
+    result, records = verify
 
     assert result
     assert_equal({ 'type' => 'summary', 'environment' => 'local', 'service' => 'test', 'checked' => 2, 'errors' => 0 }, records.last)
   end
 
-  test 'detects a legacy filename mismatch against the manifest' do
-    result, records = verify(@entry.merge(filename: 'other.jpg'))
+  test 'detects a source checksum mismatch' do
+    blob = @picture.image.blob
+    blob.update!(metadata: blob.metadata.merge('sha256' => '0' * 64))
+
+    result, records = verify
 
     assert_not result
-    assert_equal 'Legacy provenance differs from manifest', records.first['message']
+    assert_equal 'Source checksum, format or dimensions differ from metadata', records.first['message']
   end
 
   test 'reports a missing JPEG without recreating it' do
@@ -34,7 +31,7 @@ class AlbumImageVerificationTest < ActiveSupport::TestCase
     derivative.service.delete(derivative.key)
 
     assert_no_difference('ActiveStorage::VariantRecord.count') do
-      result, records = verify(@entry)
+      result, records = verify
 
       assert_not result
       assert_equal @picture.id, records.first['id']
@@ -44,10 +41,9 @@ class AlbumImageVerificationTest < ActiveSupport::TestCase
 
   private
 
-  def verify(entry)
-    manifest = StringIO.new("#{JSON.generate(type: 'manifest', environment: 'local', service: 'test')}\n#{JSON.generate(entry)}\n")
+  def verify
     output = StringIO.new
-    result = AlbumImageVerification.new(input: manifest, output: output, environment: 'local').call
+    result = AlbumImageVerification.new(output: output, environment: 'local').call
     [result, output.string.lines.map { |line| JSON.parse(line) }]
   end
 end
