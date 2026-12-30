@@ -102,6 +102,6 @@ resource "docker_container" "postgres_backup" {
 
   upload {
     file    = "/etc/crontabs/root"
-    content = "0 ${local.postgres_backup_hour} * * * /usr/local/bin/backup-postgresql\\n"
+    content = "0 ${local.postgres_backup_hour} * * * /usr/local/bin/backup-postgresql\n"
   }
 }
