@@ -10,9 +10,9 @@ class AlbumImageStaging
     @keys = []
   end
 
-  def prepare(source, metadata: {})
+  def prepare(source)
     width, height = source.dimensions
-    details = metadata.merge(width: width, height: height, sha256: source.sha256, analyzed: true)
+    details = { width: width, height: height, sha256: source.sha256, analyzed: true }
     blob = upload(source.io, source.filename, source.content_type, details)
 
     AlbumImage::BOUNDS.each_key do |size|

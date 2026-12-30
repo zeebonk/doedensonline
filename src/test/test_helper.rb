@@ -13,11 +13,11 @@ class ActiveSupport::TestCase
     User.create!(attrs)
   end
 
-  def create_picture!(album, filename: 'sample.jpg', metadata: {})
+  def create_picture!(album)
     Rails.root.join('test/fixtures/files/sample.jpg').open('rb') do |file|
-      source = AlbumImage.new(file, filename: filename)
+      source = AlbumImage.new(file, filename: 'sample.jpg')
       AlbumImageStaging.with_batch do |batch|
-        album.photo_album_pictures.create!(image: batch.prepare(source, metadata: metadata))
+        album.photo_album_pictures.create!(image: batch.prepare(source))
       end
     end
   end

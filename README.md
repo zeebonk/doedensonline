@@ -40,3 +40,12 @@ mise tasks
 
 See the [Solid Queue runbook](docs/runbooks/solid-queue.md) for worker checks
 and job recovery.
+
+Run `mise run pictures:verify_active_storage local` to check stored photo
+originals and their JPEG variants. For a hosted environment, pass `dev` or
+`prod` and `--ssh-host <host>`. The read-only check emits JSON Lines and exits
+nonzero if it finds an error. Keep any saved report private.
+
+A rollback to legacy photo storage also requires the archived photo files and
+the legacy mounts. See the [storage cutover runbook at the migration revision](https://github.com/zeebonk/doedensonline/blob/e0a9b0995345b044e1e14ad6e83b7a30ad2cc665/docs/runbooks/retire-legacy-photo-storage.md#deploy-and-verify)
+for the recovery sequence.

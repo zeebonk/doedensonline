@@ -35,7 +35,7 @@ module DoedensOnline
       passw email secret token _key crypt salt certificate otp ssn cvv cvc
     ]
 
-    config.logger = ActiveSupport::TaggedLogging.logger(ENV['PICTURES_MAINTENANCE'] == '1' ? $stderr : $stdout)
+    config.logger = ActiveSupport::TaggedLogging.logger($stdout)
     config.log_tags = [:request_id]
 
     config.silence_healthcheck_path = '/up'

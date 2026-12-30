@@ -54,18 +54,18 @@ description = "Auto-correct RuboCop offences"
 run = "docker compose run --rm app bundle exec rubocop --autocorrect"
 
 [tasks."pictures:verify_active_storage"]
-description = "Verify original photos and stored variants against a manifest on stdin in the serving app container"
+description = "Verify original photos and stored variants in the serving app container"
 usage = '''
 arg "<environment>" help="local, dev or prod"
 flag "--ssh-host <host>" help="Docker SSH host for dev or prod (hostname or IP, without a username)"
-after_long_help "Redirect stdout to a private verification report. Use /dev/null when the environment has only new uploads."
+after_long_help "Redirect stdout to a private JSON Lines report. The task exits nonzero if verification fails."
 '''
 run = '''
 set -eu
 environment={{usage.environment | quote}}
 case "$environment" in
   local)
-    exec docker compose exec -T -e PICTURES_MAINTENANCE=1 -e PICTURES_INVENTORY_ENVIRONMENT=local app bin/rails pictures:verify_active_storage
+    exec docker compose exec -T app bin/rails 'pictures:verify_active_storage[local]'
     ;;
   dev|prod) ;;
   *) echo 'Expected local, dev or prod' >&2; exit 1 ;;
@@ -75,8 +75,8 @@ if [ -z "$ssh_host" ]; then
   echo 'Pass --ssh-host for a hosted environment' >&2
   exit 1
 fi
-exec docker --host "ssh://root@$ssh_host" exec -i -e PICTURES_MAINTENANCE=1 -e "PICTURES_INVENTORY_ENVIRONMENT=$environment" \
-  "doedensonline-$environment" bin/rails pictures:verify_active_storage
+exec docker --host "ssh://root@$ssh_host" exec \
+  "doedensonline-$environment" bin/rails "pictures:verify_active_storage[$environment]"
 '''
 
 [tasks."server:lint"]
