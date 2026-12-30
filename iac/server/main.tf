@@ -8,15 +8,6 @@ locals {
 
 # AWS ECR and IAM
 
-resource "aws_kms_key" "doedensonline" {
-  description = "doedensonline"
-}
-
-resource "aws_kms_alias" "doedensonline" {
-  name          = "alias/doedensonline"
-  target_key_id = aws_kms_key.doedensonline.key_id
-}
-
 # Only the layer caches get overwritten. Every other tag is pushed once, so
 # no build can replace an image that a deploy (re-run) pulls by tag.
 resource "aws_ecr_repository" "doedensonline" {
@@ -31,10 +22,7 @@ resource "aws_ecr_repository" "doedensonline" {
     filter      = "pr-*-cache-*"
     filter_type = "WILDCARD"
   }
-  encryption_configuration {
-    encryption_type = "KMS"
-    kms_key         = aws_kms_key.doedensonline.arn
-  }
+  # No encryption_configuration block: ECR uses AWS-managed AES-256 by default.
 }
 
 resource "aws_ecr_lifecycle_policy" "doedensonline" {
